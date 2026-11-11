@@ -12423,6 +12423,52 @@ t('an emptied availability box means no adjustment, not 0%', () => {
      'and saving an untouched window does not announce a removal');
 });
 
+group('2026-11-11 review: the boundaries');
+t('a share link is capped before it is sanitised', async () => {
+  const base = { v: 1, teams: [{ id: 't1', name: 'T' }], arts: [], pis: [], sprints: [], plans: [], objectives: [], settings: {} };
+  const enc = async (p) => '0.' + w.__svTestHooks.b64urlEncode(new TextEncoder().encode(JSON.stringify(p)));
+  const refused = async (p) => { try { await w.decodeShare(await enc(p)); return ''; } catch (e) { return String(e.message || e); } };
+  eq(await refused(base), '', 'an ordinary link opens');
+  const teams = []; for (let i = 0; i < 201; i++) teams.push({ id: 't' + i, name: 'T' + i });
+  ok(/too large/.test(await refused(Object.assign({}, base, { teams }))), 'more teams than any train');
+  const row = { id: 's', teamId: 't1', piId: null, sprintNumber: 1 };
+  ok(/too large/.test(await refused(Object.assign({}, base, { sprints: new Array(30001).fill(row) }))),
+     'more sprints than a hundred teams record in ten years');
+});
+t('the Jira reader does not stall on a cell of spaces', () => {
+  const t0 = performance.now();
+  eq(w.parsePoints('8' + ' '.repeat(32000) + '2'), null, 'and it is not a points cell');
+  ok(performance.now() - t0 < 100, 'read in a moment, not most of a second', Math.round(performance.now() - t0) + 'ms');
+  eq(w.parsePoints('3 → 5'), { start: 3, current: 5 }, 'an arrow still splits');
+  eq(w.parsePoints('3->5'), { start: 3, current: 5 });
+  eq(w.parsePoints(' - => 2 '), { start: 0, current: 2 });
+});
+t('a team, ART or PI with no name — or one of spaces — gets one at the boundary', () => {
+  const out = w.sanitizeIds(w.coerceShape({ schema: 5,
+    teams: [{ id: 't1', name: 'Kept' }, { id: 't2' }, { id: 't3', name: '   ' }, { id: 't4', name: 7 }],
+    arts: [{ id: 'a1', name: '' }], pis: [{ id: 'p1', name: ' ' }], sprints: [], plans: [], objectives: [], settings: {} }));
+  eq(out.teams.map(x => x.name), ['Kept', 'Team 2', 'Team 3', 'Team 4']);
+  eq(out.arts[0].name, 'ART 1');
+  eq(out.pis[0].name, 'PI 1');
+  ok(w.sanitizeIds.pruned >= 5, 'and the repair is written back', w.sanitizeIds.pruned);
+  eq((APP_SRC.match(/get: \(r\) => String\(r\.team\.name \|\| ''\)\.toLocaleLowerCase\(\)/g) || []).length, 2,
+     'neither Team column can throw on a name that is not there');
+});
+t('an import heading is looked up as an own key', () => {
+  withState(importFixture(), () => {
+    const plan = w.parseImport('team\tpi\tsprint\tcommitted\tconstructor\nTeam One\tPI 1\t3\t20\tx', 't1');
+    eq(plan.fatal, '');
+    eq(plan.rows[0].record.committed, 20, 'the row imports and the stray column is ignored');
+  });
+  ok(/hasOwnProperty\.call\(IMPORT_COLUMNS, k\)/.test(APP_SRC));
+});
+t('the single-file build refuses a README or theme that could run script', async () => {
+  const src = await (await fetch('build-single.py?t=' + Date.now())).text();
+  ok(/README\.md renders to HTML that could run or load something/.test(src), 'the README guard');
+  ok(/'<\/style' in css\.lower\(\)/.test(src), 'the theme guard');
+  ok(/datetime\.date\.fromisoformat\(version\)/.test(src), 'and --version must be a real date');
+});
+
 group('the suite leaves storage exactly as it found it (2026-09-15 review)');
 /* LAST, on purpose: every test above has run, every frame has been removed. */
 t('every sv-* key is byte-identical to what it was before the suite ran', async () => {

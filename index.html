@@ -4187,6 +4187,19 @@ function sanitizeIds(data) {
     sanitizeIds.pruned += data.objectives.length - kept.length;
     data.objectives = kept;
   }
+  /* EVERY TEAM, ART AND PI HAS A NAME (2026-11-11 review) — the rule the Teams
+     window has always kept, at the other door. A file or a link could bring a
+     team with no name, or one of only spaces: the first threw in the Team
+     column's sort (and, the sort being remembered, on every boot after), the
+     second was a blank line in the picker. Named by position, as a new row is. */
+  [['teams', 'Team'], ['arts', 'ART'], ['pis', 'PI']].forEach(([k, word]) => {
+    if (!Array.isArray(data[k])) return;
+    data[k].forEach((x, i) => {
+      if (!x || (typeof x.name === 'string' && x.name.trim())) return;
+      x.name = word + ' ' + (i + 1);
+      sanitizeIds.pruned++;
+    });
+  });
   return data;
 }
 
@@ -6358,7 +6371,12 @@ function parsePoints(cell) {
   if (!raw) return null;
   const side = (x) => (x === '-' ? 0 : (JIRA_POINTS.test(x) ? parseFloat(x) : null));
 
-  const parts = raw.split(JIRA_ARROW).map(x => x.trim());
+  /* SPLIT ON THE ARROW ALONE (2026-11-11 review). JIRA_ARROW opens with `\s*`
+     and is unanchored, so on a cell of "8", 32,000 spaces and "2" it retried
+     the whole run from every space — most of a second per cell, 23 seconds on a
+     30-row report, on a read that fires by itself 300ms after a paste. The
+     parts are trimmed one line down, so the spaces never needed matching. */
+  const parts = raw.split(/\u2192|->|=>/).map(x => x.trim());
   if (parts.length === 2) {
     const a = side(parts[0]), b = side(parts[1]);
     if (a === null && b === null) return null;
@@ -11021,7 +11039,7 @@ function renderArtPiView() {
       <div class="tablewrap">
       <table id="artTable" aria-label="Every team on this ART for this PI">
         <thead><tr>${sortHead('artTable', [
-          { key: 'name', label: 'Team', text: true, get: (r) => r.team.name.toLocaleLowerCase() },
+          { key: 'name', label: 'Team', text: true, get: (r) => String(r.team.name || '').toLocaleLowerCase() },
           { key: 'sprints', label: 'Sprints', get: (r) => r.closed.length },
           { key: 'committed', label: 'Committed', get: (r) => r.committed },
           { key: 'done', label: 'Cmt. done', get: (r) => r.done },
@@ -11574,7 +11592,7 @@ const SPRINT_COLS = (long) => [
 /* THE COMPARE TEAMS COLUMNS. Its rows are the objects renderTeamsView builds, so
    the getters read those rather than a sprint. */
 const TEAM_COLS = [
-  { key: 'name',    label: 'Team', text: true, get: (r) => r.team.name.toLocaleLowerCase() },
+  { key: 'name',    label: 'Team', text: true, get: (r) => String(r.team.name || '').toLocaleLowerCase() },
   { key: 'count',   label: 'Sprints', get: (r) => r.count },
   { key: 'commit',  label: 'Commitment completion', cls: 'metric', get: (r) => r.commit },
   { key: 'trend',   label: 'Trend', help: ['teamsTrend', 'the Trend column'],
@@ -14967,7 +14985,11 @@ function parseImport(text, fallbackTeamId) {
   });
   if (!lines.length) return { rows: [], fatal: '' };
   const delim = lines[0].indexOf('\t') >= 0 ? '\t' : ',';
-  const heads = splitImportLine(lines[0], delim).map(h => IMPORT_COLUMNS[importKey(h)] || null);
+  /* An OWN key (2026-11-11 review): a column headed "constructor" answered with a function. */
+  const heads = splitImportLine(lines[0], delim).map(h => {
+    const k = importKey(h);
+    return Object.prototype.hasOwnProperty.call(IMPORT_COLUMNS, k) ? IMPORT_COLUMNS[k] : null;
+  });
   /* Which fields the paste actually speaks about. A column that isn't there is not
      the same as a blank cell in a column that is: blank means zero (the app's rule
      everywhere), absent means the spreadsheet had nothing to say, and an overwrite
@@ -15625,6 +15647,7 @@ async function encodeShare(payload) {
   return SHARE_FORMAT + '.' + b64urlEncode(packed);
 }
 
+const SHARE_MAX = Object.freeze({ teams: 200, sprints: 30000, other: 1000 });
 async function decodeShare(token) {
   const dot = token.indexOf('.');
   if (dot < 1) throw new Error('no format marker');
@@ -15642,6 +15665,16 @@ async function decodeShare(token) {
   const p = JSON.parse(json);
   if (!p || !Array.isArray(p.teams) || !Array.isArray(p.sprints) || !p.teams.length)
     throw new Error('not a share payload');
+  /* CAPPED BEFORE IT IS SANITISED (2026-11-11 review). Deflate makes repeated
+     rows nearly free and every team is drawn against every sprint: 1,000 teams
+     and 30,000 sprints fit a 15,000-character link and held the tab 73 seconds;
+     2,000 by 100,000 never drew. Far above any real board — a hundred teams
+     over ten years of fortnights is 26,000 sprints. Over it, the reader gets the
+     ordinary "couldn't be opened" card. */
+  const over = (k, max) => Array.isArray(p[k]) && p[k].length > max;
+  if (over('teams', SHARE_MAX.teams) || over('sprints', SHARE_MAX.sprints) || over('arts', SHARE_MAX.other)
+      || over('pis', SHARE_MAX.other) || over('plans', SHARE_MAX.sprints) || over('objectives', SHARE_MAX.sprints))
+    throw new Error('share payload too large');
   /* Made by a newer build than this one. Thrown with a marked reason so the
      error screen can say something true — "it looks incomplete" would send the
      recipient chasing a link that arrived perfectly intact. */
