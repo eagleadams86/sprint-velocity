@@ -2639,15 +2639,15 @@ input:is([type="checkbox"], [type="radio"]) { flex: none; width: 1.25rem; height
       <div class="grid-fields">
         <div>
           <label class="field" for="f_committed">Points committed</label>
-          <input type="number" id="f_committed" min="0" step="1" inputmode="numeric">
+          <input type="number" id="f_committed" min="0" step="any" inputmode="decimal">
         </div>
         <div>
           <label class="field" for="f_committedCompleted">Committed points completed</label>
-          <input type="number" id="f_committedCompleted" min="0" step="1" inputmode="numeric">
+          <input type="number" id="f_committedCompleted" min="0" step="any" inputmode="decimal">
         </div>
         <div>
           <label class="field" for="f_totalCompleted">Total points completed</label>
-          <input type="number" id="f_totalCompleted" min="0" step="1" inputmode="numeric">
+          <input type="number" id="f_totalCompleted" min="0" step="any" inputmode="decimal">
         </div>
         <!-- A picker and not a checkbox, because this has THREE answers. A tick
              box can only say met or not-met, and "nobody recorded one" is the
@@ -2675,23 +2675,23 @@ input:is([type="checkbox"], [type="radio"]) { flex: none; width: 1.25rem; height
       <div class="grid-fields">
         <div>
           <label class="field" for="f_added">Added after start</label>
-          <input type="number" id="f_added" min="0" step="1" inputmode="numeric">
+          <input type="number" id="f_added" min="0" step="any" inputmode="decimal">
         </div>
         <div>
           <label class="field" for="f_removed">Removed after start</label>
-          <input type="number" id="f_removed" min="0" step="1" inputmode="numeric">
+          <input type="number" id="f_removed" min="0" step="any" inputmode="decimal">
         </div>
         <div>
           <label class="field" for="f_carriedIn">Carried in (from last sprint)</label>
-          <input type="number" id="f_carriedIn" min="0" step="1" inputmode="numeric" aria-describedby="carryHint">
+          <input type="number" id="f_carriedIn" min="0" step="any" inputmode="decimal" aria-describedby="carryHint">
         </div>
         <div>
           <label class="field" for="f_carriedOut">Carried out (to next sprint)</label>
-          <input type="number" id="f_carriedOut" min="0" step="1" inputmode="numeric">
+          <input type="number" id="f_carriedOut" min="0" step="any" inputmode="decimal">
         </div>
         <div>
           <label class="field" for="f_addedThenRemoved">Brought in, then removed</label>
-          <input type="number" id="f_addedThenRemoved" min="0" step="1" inputmode="numeric">
+          <input type="number" id="f_addedThenRemoved" min="0" step="any" inputmode="decimal">
         </div>
       </div>
       <p class="sub" id="carryHint" style="margin:10px 0 0" hidden></p>
@@ -4060,8 +4060,24 @@ function sanitizeIds(data) {
      never belonged to a PI — there is no view that could show it and no figure it
      could join. That half keeps the drop and the toast. */
   if (Array.isArray(data.sprints)) {
+    /* RENUMBERED PAST THE TEAM'S OWN UNASSIGNED RUN (2026-11-11 review), as
+       `unassignPiSprints` does when a PI is deleted in the app. Left as they
+       were, S1–S3 of the lost PI landed on the team's unassigned S1–S3: two
+       sprints to a slot, the second of each unreachable from any picker while
+       Rolling 5 went on counting it. Per team, in the order they had. */
+    const lost = new Map();
     data.sprints.forEach(s => {
-      if (s && s.piId && !piIds.has(s.piId)) { s.piId = null; sanitizeIds.unassigned++; }
+      if (!(s && s.piId && !piIds.has(s.piId))) return;
+      if (!lost.has(s.teamId)) lost.set(s.teamId, []);
+      lost.get(s.teamId).push(s);
+      sanitizeIds.unassigned++;
+    });
+    lost.forEach((mine, teamId) => {
+      let next = data.sprints.reduce((m, s) => (s && s.teamId === teamId && !s.piId
+        && Number.isFinite(Number(s.sprintNumber))) ? Math.max(m, Number(s.sprintNumber)) : m, 0) + 1;
+      mine.sort((a, b) => String(a.piId).localeCompare(String(b.piId))
+        || (Number(a.sprintNumber) || 0) - (Number(b.sprintNumber) || 0));
+      mine.forEach(s => { s.piId = null; s.sprintNumber = Math.min(999, next++); });
     });
     /* Counted twice, deliberately: `pruned` is what makes boot persist the repair,
        and `unassigned` is what lets the user be TOLD. A sprint losing its PI is a
@@ -4799,8 +4815,13 @@ function forecast(teamId, points, includeSix) {
      last 4") and those two sentences are not interchangeable. Which one is the
      faster end is then just a comparison — and it does swap round for a team
      whose mean sits below its own second-lowest result (see `hasFloor`). */
-  const meanRate = typed ? typed.fast : t.planningBase * lasting;
-  const floorRate = typed ? typed.slow : t.reliableBase * lasting;
+  /* MULTIPLIED BEFORE IT IS DIVIDED (2026-11-11 review). `100 * (57 / 100)` is
+     56.99999999999999, so 57 points at "57 a sprint" took two sprints — one of
+     them a rounding error. Times the whole percentage and then over 100, the
+     product is exact for every whole base and percentage. */
+  const atStanding = (base) => standing === null ? base : base * standing / 100;
+  const meanRate = typed ? typed.fast : atStanding(t.planningBase);
+  const floorRate = typed ? typed.slow : atStanding(t.reliableBase);
   const fastRate = Math.max(meanRate, floorRate);
   const slowRate = Math.min(meanRate, floorRate);
   /* A team that has finished none of its commitment has no rate to divide by.
@@ -4823,12 +4844,17 @@ function forecast(teamId, points, includeSix) {
      default both multipliers are exactly 1 and ceil(n * 1) === n for an integer
      n, which is what keeps this an exact no-op. */
   const growth = forecastGrowth();
-  const fastPoints = Math.ceil(points * (1 + growth.lo / 100));
-  const slowPoints = Math.ceil(points * (1 + growth.hi / 100));
+  /* `ceilOf`, not a bare Math.ceil (2026-11-11 review): `100 * 1.1` is
+     110.00000000000001 and ceiled to 111 — "100 points, 111 after growth" — in
+     104 of the whole-number cases up to 500 points and 100%. A hair under a
+     billionth is not work nobody counted. */
+  const ceilOf = (x) => Math.ceil(x - 1e-9);
+  const fastPoints = ceilOf(points * (100 + growth.lo) / 100);
+  const slowPoints = ceilOf(points * (100 + growth.hi) / 100);
 
   /* Sprints are whole. You do not finish in 5.3 of them, you finish in 6. */
-  const fastDeliver = Math.ceil(fastPoints / fastRate);
-  const slowDeliver = Math.ceil(slowPoints / slowRate);
+  const fastDeliver = ceilOf(fastPoints / fastRate);
+  const slowDeliver = ceilOf(slowPoints / slowRate);
 
   /* ── Sprints nobody is delivering in ─────────────────────────────────────
      Added flat rather than dropped in at a chosen point: a sprint that delivers
@@ -9546,14 +9572,14 @@ function forecastResultHtml(team, includeSix) {
      of the range, or both inside "At …, and at …, it comes to the same number". */
   const adjusted = !f.typed && f.lastingAdjustment !== null;
   const meanPhrase = f.typed
-    ? `the <strong>${fmtNum(Math.round(f.meanRate))}</strong> points a sprint you typed as the
+    ? `the <strong>${fmtNum(f.meanRate)}</strong> points a sprint you typed as the
        optimistic end`
     : adjusted
     ? `<strong>${meanShown}</strong> points a sprint (${f.lastingAdjustment}% of the
        ${fmtNum(Math.round(f.meanBase))} they average)`
     : `the <strong>${meanShown}</strong> points a sprint they average`;
   const floorPhrase = f.typed
-    ? `the <strong>${fmtNum(Math.round(f.floorRate))}</strong> you typed as the cautious end`
+    ? `the <strong>${fmtNum(f.floorRate)}</strong> you typed as the cautious end`
     : adjusted
     ? `<strong>${floorShown}</strong> (${f.lastingAdjustment}% of the
        ${fmtNum(Math.round(f.floorBase))} they finished in ${f.reliableMet} of the last ${f.sprints})`
@@ -10495,7 +10521,7 @@ function renderPiTrendView() {
           `${esc(latest.pi.name)} — ${movement('commitPct', ' points')}`,
           false, 'trendCommitment')}
         ${tile('Delivered', fmtNum(latest.velocity), null,
-          `points in ${esc(latest.pi.name)} — ${movement('velocity', '')}`,
+          deliveredNote(latest, prev, movement('velocity', '')),
           false, 'trendDelivered')}
         ${tile('Teams counted', String(latest.teamsIn.length), null,
           `in ${esc(latest.pi.name)}${latest.missing.length + latest.unplanned.length + latest.pending.length
@@ -10721,7 +10747,7 @@ function piCapacityCard(teams, includeSix) {
         <th scope="col">Across ${plural(slots, 'sprint')}</th></tr></thead>
       <tbody>${rows.map(r => `
         <tr><th scope="row">${esc(r.team.name)}</th>
-          <td>${fmtNum(Math.round(r.rate))}${r.standing !== null
+          <td>${perSprintShown(r.rate, slots)}${r.standing !== null
             ? ` <span class="badge">⚑ ${r.standing}%</span>` : ''}</td>
           <td>${fmtNum(Math.round(r.rate * slots))}</td></tr>`).join('')}</tbody>
     </table></div>
@@ -12601,7 +12627,8 @@ function autofillSprintForm() {
   const done = parseFloat(F('f_committedCompleted').value);
   const removed = Math.max(0, parseFloat(F('f_removed').value) || 0);
   if (isFinite(committed) && isFinite(done)) {
-    if (!F('f_carriedOut').dataset.touched) F('f_carriedOut').value = Math.max(0, committed - done - removed);
+    /* formPoints: 10.3 - 10.2 filled the box with 0.10000000000000142. */
+    if (!F('f_carriedOut').dataset.touched) F('f_carriedOut').value = formPoints(committed - done - removed);
     if (!F('f_totalCompleted').dataset.touched) F('f_totalCompleted').value = done;
   }
 }
@@ -13288,10 +13315,23 @@ function confirmOverwrite(existing, record) {
    sprint now — the Save sprint button and the Jira auto-save below — and they must
    produce byte-identical records. What they *say* afterwards differs, so neither
    function toasts, closes the dialog or re-renders; that's the caller's job. */
+/* What a points box holds, as a figure: never negative, an empty box is 0, and
+   kept to two decimals.
+
+   FRACTIONS ARE KEPT (2026-11-11 review). This rounded each box to a whole
+   number on its own, on the reasoning that story points are whole. Teams that
+   estimate in halves exist, the Jira reader adds their halves up correctly, and
+   the boundary has kept fractions since 2026-11-06 — so the form was the one
+   place that did not. Three 0.5s finished out of four previewed as 1.5 of 2
+   and SAVED as 2 of 2: 100% completion where the truth is 75%, under a note
+   saying Jira's totals matched. Rounding seven figures separately cannot keep
+   the sums between them. */
+function formPoints(v) {
+  const n = parseFloat(v);
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
+}
 function buildSprintRecord() {
-  /* An empty box saves as 0. Story points are whole numbers, so a decimal typed by
-     hand is rounded; averages and targets computed from these are still fractional. */
-  const val = (id) => Math.max(0, Math.round(parseFloat(F(id).value) || 0));
+  const val = (id) => formPoints(F(id).value);
   const record = {
     id: editing.id || uid(),
     teamId: editing.teamId,
@@ -14058,8 +14098,8 @@ function renderManageTeamRows() {
   });
   F('teamRows').querySelectorAll('[data-del-team]').forEach(b => b.onclick = () => {
     const t = teamById(b.dataset.delTeam);
-    const n = state.sprints.filter(s => s.teamId === t.id).length;
-    if (!confirm(`Delete ${t.name}${n ? ` and its ${n} sprint${n === 1 ? '' : 's'} of data` : ''}?`)) return;
+    const holds = teamHoldsText(t.id);
+    if (!confirm(`Delete ${t.name}${holds ? ` and its ${holds}` : ''}?`)) return;
     const at = state.teams.findIndex(x => x.id === t.id);
     undoableToast(() => {
       state.teams = state.teams.filter(x => x.id !== t.id);
@@ -14069,7 +14109,7 @@ function renderManageTeamRows() {
       if (state.settings.activeTeamId === t.id)
         setActiveTeam(state.teams[0] ? state.teams[0].id : null);
       fixArtFilter();   // and it may have been the last team in the "No ART" group
-    }, `${t.name} deleted${n ? ` with ${plural(n, 'sprint')} of data` : ''}`, renderManage);
+    }, `${t.name} deleted${holds ? ` with its ${holds}` : ''}`, renderManage);
     landManageDelete('team', at, 'addTeamBtn');
   });
 }
@@ -14238,6 +14278,52 @@ function openDeletePi(pi) {
 
 /* Move a PI's sprints onto the team's unassigned track, appending past whatever
    is already out there so no two sprints share a slot. */
+/* Everything a team's delete takes with it, as one English list — "9 sprints,
+   3 business value records and 1 capacity adjustment" — or '' for a team that
+   holds nothing. The confirm named sprints only (2026-11-11 review), so a team
+   with adjustments and business value but no sprints was a bare "Delete X?". */
+function teamHoldsText(teamId) {
+  const parts = [];
+  const n = state.sprints.filter(s => s.teamId === teamId).length;
+  const o = state.objectives.filter(x => x.teamId === teamId).length;
+  const a = state.plans.filter(x => x.teamId === teamId).length;
+  if (n) parts.push(plural(n, 'sprint'));
+  if (o) parts.push(plural(o, 'business value record'));
+  if (a) parts.push(plural(a, 'capacity adjustment'));
+  return andList(parts);
+}
+/* The same for a whole board — Delete All Data and Restore. Teams, PIs and
+   sprints always; ARTs, business value and adjustments when there are any. */
+function holdingsText(d) {
+  const len = (k) => (d && Array.isArray(d[k]) ? d[k].length : 0);
+  const parts = [plural(len('teams'), 'team')];
+  if (len('arts')) parts.push(plural(len('arts'), 'ART'));
+  parts.push(plural(len('pis'), 'PI'), plural(len('sprints'), 'recorded sprint'));
+  if (len('objectives')) parts.push(plural(len('objectives'), 'business value record'));
+  if (len('plans')) parts.push(plural(len('plans'), 'capacity adjustment'));
+  return andList(parts);
+}
+
+/* A per-sprint rate beside its own total across N sprints: whole, unless the
+   whole number times N is not the total printed next to it — then one decimal,
+   the 2026-09-18 "figures as shown" rule (21 a sprint, 103 across 5). */
+function perSprintShown(rate, slots) {
+  const whole = Math.round(rate);
+  return whole * slots === Math.round(rate * slots) ? fmtNum(whole) : fmtNum(rate);
+}
+
+/* The Delivered tile's caption on PI Trend. A TOTAL is only comparable over the
+   same number of sprints (2026-11-11 review): two sprints into PI 2 the tile
+   said "40 — down 60 on PI 1", which is a PI in progress read as a collapse.
+   The two rate tiles beside it are per-sprint figures and compare as they are.
+   When the counts differ this gives the counts, and leaves the reader to it. */
+function deliveredNote(latest, prev, moved) {
+  const name = esc(latest.pi.name);
+  if (latest.sprints === prev.sprints) return `points in ${name} — ${moved}`;
+  return `points in ${name} over ${plural(latest.sprints, 'sprint')} — ${prev.sprints} in ${esc(prev.pi.name)}, `
+    + `so the two totals are not like for like`;
+}
+
 function unassignPiSprints(piId) {
   const byTeam = new Map();
   state.sprints.filter(s => s.piId === piId).forEach(s => {
@@ -14712,8 +14798,8 @@ F('importFile').onchange = (e) => {
       /* The counts quoted here are the ones that will actually arrive, so any
          sprint the boundary dropped is named before the user decides — not
          after, when the numbers would already have moved. */
-      const msg = `Replace everything in this browser with ${parsed.teams.length} team(s) and `
-        + `${parsed.sprints.length} sprint(s) from this file? Your current data will be lost.`
+      const msg = `Replace everything in this browser with the ${holdingsText(parsed)} in this file?\n\n`
+        + `Your current ${holdingsText(state)} will be lost, and your targets become the file's.`
         + (orphans ? `\n\n${orphanNote(orphans)}` : '')
         /* Unlike the boot toast this is a multi-line prompt, so it names every
            loss rather than ranking them — the user is deciding whether to go
@@ -14939,7 +15025,11 @@ function parseImport(text, fallbackTeamId) {
          three digits; anything else is not a number this column can take. */
       const f = importNumber(v);
       if (!Number.isFinite(f)) { bad = `${at}the ${COL[key]} column needs a number.`; break; }
-      nums[key] = Math.max(0, Math.round(f));
+      /* REFUSED, NOT ZEROED, and a fraction is kept (2026-11-11 review). -3 was
+         imported as 0 and 2.5 as 3, each under "1 row ready" — figures changed on
+         the way in with nothing saying so. The form's own rule, `formPoints`. */
+      if (f < 0) { bad = `${at}the ${COL[key]} column cannot be a negative number.`; break; }
+      nums[key] = formPoints(f);
     }
     if (bad) { row.problem = bad; rows.push(row); continue; }
 
@@ -14996,6 +15086,16 @@ function parseImport(text, fallbackTeamId) {
     IMPORT_NUMS.forEach(k => {
       if (provided.has(k) || !existing) record[k] = nums[k];
     });
+    /* A NEW sprint from a sheet with no such column gets what the form would
+       have filled in (2026-11-11 review) — `autofillSprintForm`'s two defaults.
+       A sheet of sprint / committed / completed imported with total completed 0,
+       so Rolling 5 said "AVG VELOCITY 0" beside a recommendation of 28. A column
+       that IS there is believed, a zero in it included. */
+    if (!existing) {
+      if (!provided.has('totalCompleted')) record.totalCompleted = record.committedCompleted;
+      if (!provided.has('carriedOut'))
+        record.carriedOut = formPoints(record.committed - record.committedCompleted - record.removed);
+    }
     if (provided.has('startDate') || !existing) record.startDate = raw.startDate || '';
     if (provided.has('endDate') || !existing) record.endDate = raw.endDate || '';
 
@@ -15208,10 +15308,13 @@ F('clearBtn').onclick = () => {
      business, and backing out of it should not drop you into the dialog you
      started from as though nothing had been asked. */
   dataDialog.close();
-  const t = state.teams.length, p = state.pis.length, s = state.sprints.length;
-  const n = (v, w) => `${v} ${w}${v === 1 ? '' : 's'}`;
+  /* Everything that goes, named (2026-11-11 review): ARTs, business value and
+     capacity adjustments went unmentioned, and so did the targets. */
+  const targetsNow = tgt();
+  const targetsMoved = TARGET_FIELDS.some(f => targetsNow[f.key] !== TARGET_DEFAULTS[f.key]);
   F('clearBody').textContent =
-    `This deletes ${n(t, 'team')}, ${n(p, 'PI')} and ${n(s, 'recorded sprint')}. `
+    `This deletes ${holdingsText(state)}. `
+    + (targetsMoved ? 'Your targets go back to the defaults. ' : '')
     + `Your theme is kept. There is no undo — a downloaded backup is the only way to get `
     + `any of it back.`;
   /* No "…and every device you own" line any more: since sync was removed there
@@ -15330,7 +15433,14 @@ function trimShareSprints(sprints, pis, scope) {
   const at = (s) => (order.has(s.piId) ? order.get(s.piId) : -1);
 
   if (scope.kind === 'pi') {
-    const newest = sprints.reduce((m, s) => Math.max(m, at(s)), -1);
+    /* THE NEWEST PI WITH HISTORY IN IT (2026-11-11 review). A sprint saved ahead
+       as planned put its PI at the top, so "This PI only" at PI planning sent
+       one team's one planned sprint — no history, no business value, and every
+       other team dropped — under a note saying the link holds this PI. Planned
+       sprints do not move the window; they still travel, being newer than it.
+       With nothing BUT plans there is no history to prefer, and they decide. */
+    const real = sprints.filter(s => sprintStatus(s) !== 'planned');
+    const newest = (real.length ? real : sprints).reduce((m, s) => Math.max(m, at(s)), -1);
     /* History from before the first PI is EARLIER HISTORY — which is what the
        dialog and the recipient's banner both say a PI window leaves out — so it
        never travels under one (2026-09-01). It did whenever the window reached

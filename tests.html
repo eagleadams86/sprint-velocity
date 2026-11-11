@@ -7889,7 +7889,8 @@ t('What the Next PI Could Hold does not stretch a one-off across the PI', () => 
     /* 14 and 11 finished; 50% leave is set against PI 2026.3 S3, a sprint in the
        CURRENT PI. forecast() refuses to stretch a one-off over a span, and five
        sprints of the next PI is a span. */
-    eq(cells[0], '13', 'per sprint is the unadjusted 12.5, not the 6 that next sprint’s leave makes it');
+    /* '12.5' since 2026-11-11: 13 a sprint beside 63 across 5 does not multiply out. */
+    eq(cells[0], '12.5', 'per sprint is the unadjusted 12.5, not the 6 that next sprint’s leave makes it');
     eq(cells[1], '63', 'across 5 sprints is 12.5 × 5');
     const across = card && [...card.querySelectorAll('.tile')]
       .find(el => el.querySelector('.label').textContent.trim().startsWith('Across the PI'));
@@ -11821,7 +11822,7 @@ t('the importer reads a WHOLE cell as a number, a whole sprint number, and dates
     refused('Team One\tPI 1\t3rd\t20\t18', 'Sprint');
     /* What a spreadsheet really writes still lands. */
     eq(one('Team One\tPI 1\t1\t1,234\t18').record.committed, 1234, 'a grouped thousand');
-    eq(one('Team One\tPI 1\t1\t 20 \t18.4').record.committedCompleted, 18, 'a decimal, rounded as before');
+    eq(one('Team One\tPI 1\t1\t 20 \t18.4').record.committedCompleted, 18.4, 'a decimal, kept since 2026-11-11');
     eq(one('Team One\tPI 1\t3.0\t20\t18').record.sprintNumber, 3, 'a whole number written 3.0');
     /* And an end date before the start date is refused here as the form refuses it. */
     const dated = 'team\tpi\tsprint\tcommitted\tstart\tend';
@@ -12211,6 +12212,162 @@ t('the ART picker does not announce a menu it does not open', () => {
   ok(/aria-expanded="false" aria-controls="artFilterMenu"/.test(tag), 'and is still a disclosure of its list', tag);
   ok(/id="artFilterMenu" role="group"/.test(APP_SRC), 'which is still a group');
   ok(!/setAttribute\('aria-haspopup'/.test(APP_SRC), 'and nothing puts the claim back at run time');
+});
+
+group('2026-11-11 review: figures');
+function flatFixture(extraTeam, n, committed, done) {
+  const sprints = [];
+  for (let i = 1; i <= (n || 5); i++) sprints.push({ id: 's' + i, teamId: 't1', piId: null, sprintNumber: i,
+    committed: committed || 100, committedCompleted: done || 100, totalCompleted: done || 100, added: 0, removed: 0,
+    carriedIn: 0, carriedOut: 0, addedThenRemoved: 0, startDate: '', endDate: '', status: 'auto' });
+  return { teams: [Object.assign({ id: 't1', name: 'Team One' }, extraTeam || {})], arts: [], pis: [],
+    sprints, plans: [], objectives: [] };
+}
+t('scope growth adds the growth and not a phantom point — 100 at 10% is 110', () => {
+  const st = w.svGet().settings, lo = st.forecastGrowthLo, hi = st.forecastGrowthHi;
+  try {
+    st.forecastGrowthLo = 10; st.forecastGrowthHi = 10;
+    withState(flatFixture(), () => {
+      eq(w.forecast('t1', 100, false).fastPoints, 110, '100 * 1.1 is 110.00000000000001 in floating point');
+      eq(w.forecast('t1', 50, false).slowPoints, 55);
+      st.forecastGrowthLo = 9; st.forecastGrowthHi = 9;
+      eq(w.forecast('t1', 100, false).fastPoints, 109);
+    });
+  } finally { st.forecastGrowthLo = lo; st.forecastGrowthHi = hi; }
+});
+t('a standing availability does not add a sprint — 57 points at 57% of 100 is one sprint', () => {
+  withState(flatFixture({ availability: 57 }), () => {
+    const f = w.forecast('t1', 57, false);
+    eq(f.fast, 1, '100 * 0.57 is 56.99999999999999');
+    eq(f.slow, 1);
+  });
+  withState(flatFixture({ availability: 58 }, 5, 50, 50), () => {
+    eq(w.forecast('t1', 29, false).fast, 1, '50 at 58% is 29');
+  });
+});
+t('the sprint form keeps half points — it saves what the Jira preview showed', () => {
+  eq(w.formPoints('1.5'), 1.5);
+  eq(w.formPoints('0.5'), 0.5, 'not rounded up to 1: 1.5 of 2 completed is 75%, not 100%');
+  eq(w.formPoints('2.345'), 2.35, 'two decimals is as fine as a figure goes');
+  eq(w.formPoints(''), 0);
+  eq(w.formPoints('-3'), 0);
+  eq(w.formPoints('abc'), 0);
+  ['f_committed', 'f_committedCompleted', 'f_totalCompleted', 'f_added', 'f_removed', 'f_carriedIn',
+   'f_carriedOut', 'f_addedThenRemoved'].forEach(id => {
+    eq(w.document.getElementById(id).getAttribute('step'), 'any', id + ' takes a fraction');
+  });
+  const body = APP_SRC.slice(APP_SRC.indexOf('function buildSprintRecord()'));
+  ok(/const val = \(id\) => formPoints\(F\(id\)\.value\)/.test(body.slice(0, 600)), 'and the record is built through it');
+});
+t('the carried-out autofill is a figure, not floating-point noise', () => {
+  const d = w.document, keep = {};
+  ['f_committed', 'f_committedCompleted', 'f_removed', 'f_carriedOut', 'f_totalCompleted'].forEach(id => { keep[id] = d.getElementById(id).value; });
+  const touched = [d.getElementById('f_carriedOut').dataset.touched, d.getElementById('f_totalCompleted').dataset.touched];
+  try {
+    delete d.getElementById('f_carriedOut').dataset.touched;
+    delete d.getElementById('f_totalCompleted').dataset.touched;
+    d.getElementById('f_committed').value = '10.3';
+    d.getElementById('f_committedCompleted').value = '10.2';
+    d.getElementById('f_removed').value = '';
+    w.autofillSprintForm();
+    eq(d.getElementById('f_carriedOut').value, '0.1', '10.3 - 10.2 is 0.10000000000000142');
+  } finally {
+    Object.keys(keep).forEach(id => { d.getElementById(id).value = keep[id]; });
+    if (touched[0]) d.getElementById('f_carriedOut').dataset.touched = touched[0];
+    if (touched[1]) d.getElementById('f_totalCompleted').dataset.touched = touched[1];
+  }
+});
+t('the importer keeps a fraction and refuses a negative, pointing at the column', () => {
+  withState(importFixture(), () => {
+    const H = 'team\tpi\tsprint\tcommitted\tcommitted completed\tcarried out';
+    const r = w.parseImport(H + '\nTeam One\tPI 1\t3\t2.5\t1.5\t1', 't1').rows[0];
+    eq(r.record.committed, 2.5);
+    eq(r.record.committedCompleted, 1.5, 'not rounded to 2');
+    const neg = w.parseImport(H + '\nTeam One\tPI 1\t3\t20\t18\t-3', 't1').rows[0];
+    eq(neg.record, null, 'a negative is not silently made 0');
+    ok(/^Row 2: .*Carried out.* column/i.test(neg.problem) && neg.problem.indexOf('-3') < 0,
+       'the row and the column, never the cell', neg.problem);
+  });
+});
+t('a new imported sprint with no Total completed or Carried out column gets the form’s defaults', () => {
+  withState(importFixture(), () => {
+    const r = w.parseImport(HEAD + '\nTeam One\tPI 1\t3\t30\t28', 't1').rows[0].record;
+    eq(r.totalCompleted, 28, 'velocity is what was completed, not 0 beside a recommendation of 28');
+    eq(r.carriedOut, 2, 'and what was not finished carried out');
+    const H = HEAD + '\ttotal completed\tcarried out';
+    const given = w.parseImport(H + '\nTeam One\tPI 1\t3\t30\t28\t0\t0', 't1').rows[0].record;
+    eq([given.totalCompleted, given.carriedOut], [0, 0], 'a column that IS there is believed, zero included');
+  });
+});
+t('a share link’s "this PI" is the newest PI with real history, not one holding only a sprint planned ahead', () => {
+  const PIS2 = [{ id: 'p1', name: 'PI 1' }, { id: 'p2', name: 'PI 2' }];
+  const mk = (id, team, pi, n, extra) => Object.assign({ id, teamId: team, piId: pi, sprintNumber: n,
+    startDate: '', endDate: '', status: 'auto' }, extra || {});
+  const all = [mk('a1', 't1', 'p1', 1), mk('a2', 't1', 'p1', 2), mk('b1', 't2', 'p1', 1),
+    mk('a3', 't1', 'p2', 1, { startDate: '2099-01-05', endDate: '2099-01-16' })];
+  const out = w.trimShareSprints(all, PIS2, { kind: 'pi', n: 1 });
+  eq(out.map(s => s.id).sort(), ['a1', 'a2', 'a3', 'b1'], 'PI 1 travels, and the planned sprint rides along');
+  const started = all.concat([mk('b2', 't2', 'p2', 1)]);
+  eq(w.trimShareSprints(started, PIS2, { kind: 'pi', n: 1 }).map(s => s.id).sort(), ['a3', 'b2'],
+     'once PI 2 has a real sprint it is the window');
+  const onlyPlanned = [mk('a3', 't1', 'p2', 1, { startDate: '2099-01-05', endDate: '2099-01-16' })];
+  eq(w.trimShareSprints(onlyPlanned, PIS2, { kind: 'pi', n: 1 }).length, 1, 'nothing but plans is still sent');
+});
+t('PI Trend’s Delivered tile does not call a PI in progress "down" on a finished one', () => {
+  const prev = { pi: { name: 'PI 1' }, sprints: 5, velocity: 100 };
+  const part = { pi: { name: 'PI 2' }, sprints: 2, velocity: 40 };
+  const said = w.deliveredNote(part, prev, 'down 60 on PI 1');
+  ok(!/down/.test(said) && /2 sprints/.test(said) && /5 in PI 1/.test(said), 'it gives the two counts instead', said);
+  eq(w.deliveredNote({ pi: { name: 'PI 2' }, sprints: 5, velocity: 90 }, prev, 'down 10 on PI 1'),
+     'points in PI 2 — down 10 on PI 1', 'like for like still compares');
+});
+t('the forecast quotes a typed rate as typed', () => {
+  const st = w.svGet().settings;
+  const keep = {}; ['forecastUseTyped', 'forecastRateLo', 'forecastRateHi', 'forecastPoints'].forEach(k => { keep[k] = st[k]; });
+  const src = APP_SRC.slice(APP_SRC.indexOf('const meanPhrase = f.typed'));
+  ok(!/f\.typed\s*\?\s*`the <strong>\$\{fmtNum\(Math\.round\(f\.meanRate\)\)\}/.test(src.slice(0, 400)),
+     '2.4 a sprint is not shown as 2 beside an answer worked out at 2.4');
+  ok(!/fmtNum\(Math\.round\(f\.floorRate\)\)\}<\/strong> you typed/.test(src.slice(0, 900)), 'nor the cautious end');
+  Object.keys(keep).forEach(k => { st[k] = keep[k]; });
+});
+t('a next-PI row’s per-sprint figure multiplies out to the figure beside it', () => {
+  eq(w.perSprintShown(20.6, 5), '20.6', '21 x 5 is 105 and the row says 103');
+  eq(w.perSprintShown(20, 5), '20');
+  eq(w.perSprintShown(20.04, 5), '20', 'a whole number wherever it tells the truth');
+});
+t('deleting a team names everything that goes with it', () => {
+  const fx = flatFixture(null, 2);
+  fx.objectives = [{ id: 'o1', teamId: 't1', piId: null, planned: 10, achieved: 8 }];
+  fx.plans = [{ id: 'pl1', teamId: 't1', piId: null, sprintNumber: 3, availability: 80 }];
+  withState(fx, () => {
+    const said = w.teamHoldsText('t1');
+    ok(/2 sprints/.test(said) && /1 business value record/.test(said) && /1 capacity adjustment/.test(said), 'all three', said);
+  });
+  const bare = flatFixture(null, 0);
+  bare.sprints = [];
+  bare.plans = [{ id: 'pl1', teamId: 't1', piId: null, sprintNumber: 3, availability: 80 }];
+  withState(bare, () => {
+    ok(/1 capacity adjustment/.test(w.teamHoldsText('t1')), 'a team with no sprints still has something to lose',
+       w.teamHoldsText('t1'));
+  });
+  withState(flatFixture(null, 0), () => { const st = w.svGet(); st.sprints = []; eq(w.teamHoldsText('t1'), '', 'and an empty one nothing'); });
+});
+t('Delete All Data and Restore count ARTs, business value and capacity adjustments', () => {
+  const said = w.holdingsText({ teams: [1, 2], arts: [1], pis: [1], sprints: [1, 2, 3], objectives: [1], plans: [1, 2] });
+  eq(said, '2 teams, 1 ART, 1 PI, 3 recorded sprints, 1 business value record and 2 capacity adjustments');
+  eq(w.holdingsText({ teams: [1], arts: [], pis: [], sprints: [], objectives: [], plans: [] }),
+     '1 team, 0 PIs and 0 recorded sprints', 'the three that always show, and nothing that is not there');
+});
+t('a sprint whose PI has gone is renumbered past the team’s unassigned run, not put in a taken slot', () => {
+  const mk = (id, pi, n) => ({ id, teamId: 't1', piId: pi, sprintNumber: n, committed: 1, committedCompleted: 1,
+    totalCompleted: 1, startDate: '', endDate: '', status: 'auto' });
+  const out = w.sanitizeIds(w.coerceShape({ schema: 5, teams: [{ id: 't1', name: 'T' }], arts: [], pis: [],
+    sprints: [mk('u1', null, 1), mk('u2', null, 2), mk('u3', null, 3), mk('g1', 'gone', 1), mk('g2', 'gone', 2), mk('g3', 'gone', 3)],
+    plans: [], objectives: [], settings: {} }));
+  const nums = out.sprints.map(s => s.sprintNumber).sort((a, b) => a - b);
+  eq(nums, [1, 2, 3, 4, 5, 6], 'six sprints, six slots');
+  eq(out.sprints.find(s => s.id === 'g1').sprintNumber, 4, 'in the order they had inside the PI');
+  eq(out.sprints.find(s => s.id === 'u2').sprintNumber, 2, 'and the ones already unassigned stay put');
 });
 
 group('the suite leaves storage exactly as it found it (2026-09-15 review)');
