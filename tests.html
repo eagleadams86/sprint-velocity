@@ -12370,6 +12370,59 @@ t('a sprint whose PI has gone is renumbered past the team’s unassigned run, no
   eq(out.sprints.find(s => s.id === 'u2').sprintNumber, 2, 'and the ones already unassigned stay put');
 });
 
+group('2026-11-11 review: on screen');
+t('a chart card’s heading keeps clear of its full-screen button', () => {
+  ok(/\.card:has\(> \.chartbox, > figure \.chartbox\) > :is\(h2, \.row\.cardhead\)\.boxhead \{ padding-right: 52px; \}/.test(APP_SRC),
+     'the 52px is written at a specificity that beats the fold band’s own padding');
+});
+t('PI by Team’s empty state says the team has NO sprint, and offers only what is there', () => {
+  const fx = { teams: [{ id: 't1', name: 'One' }], arts: [], pis: [{ id: 'p1', name: 'PI 1' }], sprints: [] };
+  withState(fx, () => {
+    const one = w.piEmptyReason(1, 'PI 1');
+    ok(/This team has no sprint/.test(one), 'the singular has its negative', one);
+    ok(!/Pick another PI/.test(one), 'one PI is not "another PI"', one);
+    ok(!/Compare Teams/.test(one), 'and a one-team board has no Compare Teams tab', one);
+  });
+  const many = { teams: [{ id: 't1', name: 'One' }, { id: 't2', name: 'Two' }], arts: [],
+    pis: [{ id: 'p1', name: 'PI 1' }, { id: 'p2', name: 'PI 2' }], sprints: [] };
+  withState(many, () => {
+    const said = w.piEmptyReason(2, 'PI <1>');
+    ok(/None of these teams has a sprint/.test(said) && /Pick another PI above, or look at/.test(said)
+       && /Compare Teams/.test(said), 'the full sentence when all of it is true', said);
+    ok(said.indexOf('<1>') < 0, 'and the PI’s name is escaped', said);
+  });
+});
+t('a folded card’s band keeps its screen-only margin off the printed page', () => {
+  ok(/@media screen \{\n\.card\.boxshut > :is\(h2, \.row\.cardhead\)\.boxhead \{ margin-bottom: -18px/.test(APP_SRC));
+});
+t('a read-only shared view does not tell the reader to click a sprint to edit it', () => {
+  eq((APP_SRC.match(/\$\{viewOnly \? '' : 'Click any sprint to/g) || []).length, 3, 'all three tables');
+  ok(!/<p class="sub">Click any sprint to/.test(APP_SRC), 'and none says it unconditionally');
+});
+t('the forecast’s help does not say nothing is saved — its figures are', () => {
+  ok(!/Nothing is saved/.test(APP_SRC));
+  ok(/What you type here is kept/.test(APP_SRC));
+});
+t('a tick box stays on the line with its words', () => {
+  const lab = w.document.getElementById('f_excluded').closest('label');
+  eq(w.getComputedStyle(lab).flexWrap, 'nowrap');
+});
+t('the two previews are not painted in the error colour', () => {
+  ['adjustPreview', 'bvPreview'].forEach(id => {
+    const el = w.document.getElementById(id);
+    ok(el.classList.contains('sub') && !el.classList.contains('warn'), id, el.className);
+  });
+});
+t('an emptied availability box means no adjustment, not 0%', () => {
+  eq(w.clampPct(''), 100);
+  eq(w.clampPct('   '), 100);
+  eq(w.clampPct('0'), 0, 'a typed nought is still a nought');
+  eq(w.clampPct('99999'), 200);
+  eq(w.clampPct('80'), 80);
+  ok(/same \? 'No adjustment — nothing changed' : 'Adjustment removed'/.test(APP_SRC),
+     'and saving an untouched window does not announce a removal');
+});
+
 group('the suite leaves storage exactly as it found it (2026-09-15 review)');
 /* LAST, on purpose: every test above has run, every frame has been removed. */
 t('every sv-* key is byte-identical to what it was before the suite ran', async () => {
