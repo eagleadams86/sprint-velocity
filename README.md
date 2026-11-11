@@ -74,14 +74,16 @@ This is why the two capacity levers below — [adjusting for a sprint that isn't
 normal](#adjusting-for-a-sprint-that-isnt-normal) and [leaving a sprint out of the
 average](#leaving-a-sprint-out-of-the-average) — record *why* as a pick from a fixed list
 rather than in a box you type into. "Why did we drop that sprint?" is the obvious place to
-want free text, and it's exactly where a ticket key or a colleague's name would end up in
-the cloud. A code from the list carries the meaning and can't carry anything else.
+want free text, and it's exactly where a ticket key or a colleague's name would end up in a
+saved copy, a backup file or a share link. A code from the list carries the meaning and can't
+carry anything else.
 
 ## Across PIs
 
-Every other view looks at a single PI, or at a fixed five-sprint window. **PI Trend** is the
-only one that is PI-grained over time, which makes it the only place the Inspect & Adapt
-question can be asked: *not how the last PI went, but which way the train is moving.*
+Every other view looks at a single PI, at a fixed five-sprint window, or at one team's own run
+of sprints. **PI Trend** is the only one that is PI-grained over time, which makes it the only
+place the Inspect & Adapt question can be asked: *not how the last PI went, but which way the
+train is moving.*
 
 ```
 Every Team — Across 3 PIs
@@ -162,8 +164,8 @@ PI, the app showed one card — *"Add a Program Increment First"* — and nothin
 That's gone. **A PI is never required.**
 
 Add a team, record sprints, and use the app indefinitely without one. Sprints numbered
-1, 2, 3 … 47, a rolling average, a capacity target, a forecast, sprint goals, the All
-teams comparison — none of it needs a PI. Only the two views that are *about* PIs do, and
+1, 2, 3 … 47, a rolling average, a capacity target, a forecast, sprint goals, the Compare
+Teams view — none of it needs a PI. Only the two views that are *about* PIs do, and
 they simply aren't there until you make one:
 
 | | With no PI | Once a PI exists |
@@ -338,11 +340,11 @@ box had already been kept and is colouring the page — *Kept the figures you fi
 last change was not saved*, with the rule that refused it. Reopening fills the boxes from what
 is actually stored.
 
-*Back to the defaults* now stores them as well as showing them — it used to lean on a Cancel
+*Back to the Defaults* now stores them as well as showing them — it used to lean on a Cancel
 that no longer exists.
 
 Only what **differs from the default** is saved. A browser that has never opened the dialog
-and one that opened it and pressed *Back to the defaults* hold exactly the same thing — so a
+and one that opened it and pressed *Back to the Defaults* hold exactly the same thing — so a
 later change to a default reaches both, and a share link from either is the same length.
 
 **The targets travel in a [share link](#sharing-a-read-only-link).** Without them the person
@@ -459,14 +461,14 @@ scale to fit it.
 **Work pulled in mid-sprint and then pulled back out nets to nothing.** It never joined the
 commitment, and removing it didn't reduce the commitment either, so counting it as both
 break-in *and* removed would penalise the team twice for churn that left no trace. It's
-recorded on its own instead, and the Sprint view's *Where the points went* card says so when
+recorded on its own instead, and the Sprint view's *Where the Points Went* card says so when
 it happened.
 
 **Carried out is all unfinished work**, not `committed − completed`. If work broke in
 mid-sprint and didn't finish, it still rolls into the next sprint, so it's counted — which
 means carryover can be larger than the shortfall against the commitment.
 
-Because of that, the *Where the points went* Committed bar shows only the carried-out points
+Because of that, the *Where the Points Went* Committed bar shows only the carried-out points
 that came **from the commitment**, and the card says so whenever that's less than the full
 carryover figure on the tile. It calls the difference break-in only as far as the figures allow:
 no more than the points added after the start less the added work that finished. Anything
@@ -480,26 +482,26 @@ points read as one.
 
 Nothing is saved by pasting itself — reading the report only shows you the preview, and the
 pasted text is never stored: it is read for its figures on the spot and discarded. Pressing
-**Use these numbers** fills the boxes **and saves the sprint there and then**, so a paste you
+**Use These Numbers** fills the boxes **and saves the sprint there and then**, so a paste you
 were happy with can't be lost by closing the form. If the
 paste can't be read, it says so and shows what it did find rather than filling in zeros.
 
 That save is undoable, **by the Cancel button and nothing else**. While it's outstanding the
 button reads **Cancel & Undo Save**, and pressing it puts your data back exactly as it was,
-right down to the figures the sprint already held. Press **Save sprint** instead and the
+right down to the figures the sprint already held. Press **Save Sprint** instead and the
 numbers stay, along with anything else you typed while you were in there.
 
 Escape and clicking outside the form just close it and **keep** the save. Those are the two
-things you hit by accident, and the whole point of saving at **Use these numbers** is that
+things you hit by accident, and the whole point of saving at **Use These Numbers** is that
 closing the form can't cost you the paste — so undoing is left to the button you have to mean
 to press.
 
 If you're pasting over a sprint that has already finished and has real figures in it, the
-usual "saving will change…" confirmation appears at **Use these numbers** rather than at Save
-sprint, listing each figure that would change. Say no and the boxes are still filled in for
-you to look at — nothing is saved until you press Save sprint yourself. A sprint that did not
+usual "saving will change…" confirmation appears at **Use These Numbers** rather than at Save
+Sprint, listing each figure that would change. Say no and the boxes are still filled in for
+you to look at — nothing is saved until you press Save Sprint yourself. A sprint that did not
 exist before you pasted is never asked about: it is new until the form closes, so adding a
-sprint goal and pressing Save sprint goes straight through (until 2026-09-18 it was told the
+sprint goal and pressing Save Sprint goes straight through (until 2026-09-18 it was told the
 sprint "already has data").
 
 Both common paste shapes work — tab-separated rows and one-cell-per-line — since browsers
@@ -800,13 +802,13 @@ is. (They were called *ART PI* and *All teams*, each naming the scope the other 
 actually had.)
 
 A view is only offered once there's something in it. **Compare Teams** appears when you have a
-second team; **Team PI** once the team you're on has a sprint in a PI, and it steps aside
-again if you switch to a team that hasn't; **History** once that team has *more* sprints
-than Rolling 5 already shows — below six the two views would be the same page under
-different headings; **PI by Team** appears once you have an ART with a team on it; **PI
-Trend** once two PIs have something recorded in them, because one point is a position
-rather than a direction. With no teams at all there are no tabs — just the [welcome
-card](#the-first-thing-you-see). If the view you were on goes away, you land back on **Sprint**.
+second team; **Team PI** once the team you're on has a sprint in a PI, and it steps aside again
+if you switch to a team that hasn't; **History** once that team has *more* sprints than Rolling
+5 already shows — below six the two views would be the same page under different headings; **PI
+by Team** appears once you have a PI and an ART with a team on it; **PI Trend** once two PIs
+have something recorded in them, because one point is a position rather than a direction. With
+no teams at all there are no tabs — just the [welcome card](#the-first-thing-you-see). If the
+view you were on goes away, you land back on **Sprint**.
 
 **Rolling 5 is the exception** and is offered to every team, including one with nothing
 recorded: the forecast on it needs no history, so hiding the tab would put the control
@@ -823,11 +825,13 @@ share link lands on):
 > A record of how predictable your teams are: what each one committed to, what it actually
 > finished, and what changed mid-sprint…
 >
-> **Start Fresh** · **Load Sample Data** · **Restore a Backup**
+> **Start Fresh** · **Load Sample Data** · **Restore a Backup** · **Forecast Ahead**
 
-**Start Fresh** adds your first team and opens *Teams & PIs*, where you name it and set up
-the PIs you run — [if you run any](#pis-are-optional). **Load Sample Data** loads the demo
+**Start Fresh** adds your first team and opens *Teams, ARTs & PIs*, where you name it and set
+up the PIs you run — [if you run any](#pis-are-optional). **Load Sample Data** loads the demo
 below. **Restore a Backup** opens the same *Back Up & Restore* dialog the ⇩ button does.
+**Forecast Ahead** is this app's own fourth button — see [Forecasting before there is a team
+at all](#forecasting-before-there-is-a-team-at-all).
 
 Every app in the family opens on this same card, in the same words and the same order —
 what the app is, where the figures go, the three ways in, then a line for each button. The
@@ -862,8 +866,8 @@ filter and its *No ART* group both actually do something.
 The **Trend** column has all four of its answers between them — a team on the way up, one on
 the way down, one level, and one too thin to say — which is checked by a test, because a tidy
 of these figures could easily leave three of the four unreachable on a first run. The two
-routes into [bulk import](#getting-a-history-in) are their own demo: *Download a template*
-comes out of whichever team you are on, and *Paste an example* fills the box with two rows you
+routes into [bulk import](#getting-a-history-in) are their own demo: *Download a Template*
+comes out of whichever team you are on, and *Paste an Example* fills the box with two rows you
 can edit. The one new thing the sample data cannot demonstrate is a changed
 [target](#setting-your-own-targets), which is what the ⚙ button in the header is for.
 
@@ -878,8 +882,8 @@ The two averaging methods land 1.7 points apart on Platform — don't tidy them 
 demo where the two methods always match teaches that they always do.
 
 The demo also seeds the **forecast** box with 120 points, so that card shows a worked answer
-the moment you reach it rather than an empty box — it holds no stored data, so seeding it
-costs nothing and it lands differently on each team.
+the moment you reach it rather than an empty box — the figure is saved with the rest of the
+demo, like anything else you type into that box, and it lands differently on each team.
 
 The running sprint's dates are counted from the day you load it, not baked in, so the
 demo is still live whenever it's opened rather than stale from the day it was written. They
@@ -894,8 +898,8 @@ data that demonstrates it here, a row in this table, and a test** — a feature 
 can't reach is a feature nobody you share this with will find.
 
 It asks before it loads, and everything it adds is ordinary data you can edit or delete —
-*Teams, ARTs & PIs* removes the teams and PIs, or *Start again* in the Back up dialog
-clears the lot. Don't load it into a browser that already holds real sprints you care
+*Teams, ARTs & PIs* removes the teams and PIs, or *Start Again* in the Back Up & Restore
+dialog clears the lot. Don't load it into a browser that already holds real sprints you care
 about: it's added alongside them, not instead of them, and unpicking it is manual.
 
 ### Folding a Card Away
@@ -1000,7 +1004,7 @@ equal sprint, so a team with six of them pulls six times as hard as a team with 
 single exception is **next sprint target**: that's points rather than a rate, so the team
 targets simply add up.
 
-**Team PI** and **Rolling 5** each end their *The numbers* table with **one** summary
+**Team PI** and **Rolling 5** each end their *The Numbers* table with **one** summary
 row, in whichever method that view's own figures already use:
 
 | View | Summary row | Method |
@@ -1250,8 +1254,8 @@ four lines apart.
 sections is the whole of it — it says where one list stops without adding a colour, a box or
 a shadow.
 
-The [Flow Metrics](https://eagleadams86.github.io/team-dashboard/) **Teams & ARTs** window
-works identically — the two apps share their chrome, so a row is a row in both.
+The [Flow Metrics](https://eagleadams86.github.io/team-dashboard/) **Teams, ARTs & Stages**
+window works identically — the two apps share their chrome, so a row is a row in both.
 
 ## Grouping Teams into ARTs
 
@@ -1570,13 +1574,13 @@ the points box deliberately *doesn't* go with it: that is a statement about the 
 who is doing it, and comparing the same scope across two teams is why people switch.
 
 **The typed rate is saved** — it rides in settings beside the two rolling toggles, as numbers
-and a tribool, which is what the numbers-and-dates rule allows. It earns the storage where the
-points box doesn't: an estimate somebody reasoned about is worth bringing back, and losing it to
-a stray refresh is the annoyance. It carries **no schema bump**, because an older build
-stripping it costs a restored forecast and nothing more — the card falls back to the history it
-can see and says so, which is very different from the wrong figures a stripped `targets` would
-have produced. **Delete all data** clears it, since "starting fresh" is a claim about what is
-on screen.
+and a tribool, which is what the numbers-and-dates rule allows. It earned the storage a day
+before the points box did (above): an estimate somebody reasoned about is worth bringing back,
+and losing it to a stray refresh is the annoyance. It carries **no schema bump**, because an
+older build stripping it costs a restored forecast and nothing more — the card falls back to
+the history it can see and says so, which is very different from the wrong figures a stripped
+`targets` would have produced. **Delete All Data** clears it, since "starting fresh" is a claim
+about what is on screen.
 
 Both the tick and its boxes sit in the card's **head**, beside the points box. They were under
 the answer to begin with, which meant the answer's own length decided where they were: ticking
@@ -1599,7 +1603,7 @@ So the card says it in words instead. When a clear majority of the window shows 
 whose commitment was finished *and* extra work completed on top, an amber **↗ Room for
 more** badge appears above the tiles — the same badge-led line the *sprints left out*
 notes use — saying how many sprints showed the pattern and roughly how many extra points
-a sprint they took on. "How this is worked out" spells out what's behind it.
+a sprint they took on. "How This Is Worked Out" spells out what's behind it.
 
 The amber is the same "there's something here to read" amber as *⚑ Adjusted* and *◐ In
 progress*, not a RAG band: the finding is neither good news nor bad, and the tiles beside
@@ -1629,13 +1633,13 @@ The rolling window knows what the team has been finishing. It has no way of know
 three of them are on leave next sprint, that a bank holiday lands inside it, or that
 somebody left last week — and all of those change what the team can actually take on.
 
-**Adjust capacity** on the Target Capacity card records that as a single figure: how
+**Adjust Capacity** on the Target Capacity card records that as a single figure: how
 available the team will be, as a percentage of a normal sprint. 100% is a normal sprint;
 one person in five away for the whole sprint is roughly 80%; over 100% is allowed for the
 rarer case of extra help or a longer sprint. The recommendation is multiplied by it and
 nothing else changes — the averages, the velocity, the range and the history behind them
 all stay exactly as they were. The card shows both figures (`80% of 24`), carries a
-**⚑ Adjusted** badge, and explains it in *How this is worked out*, so the number can never
+**⚑ Adjusted** badge, and explains it in *How This Is Worked Out*, so the number can never
 quietly become something other than what the sprints say.
 
 Pick a reason from the list — leave or sickness, public holidays, a shorter sprint, someone
@@ -1654,7 +1658,7 @@ A one-off set against a particular sprint always wins over the standing figure �
 never multiply, so the number on the card is always one you can reason about. That is for
 *that* sprint only: anything looking further ahead — the forecast and the next-PI card — still
 uses the standing figure for the sprints after it, and leaves the one-off out. **Remove
-adjustment** clears both, along with any sprint scaling (below).
+Adjustment** clears both, along with any sprint scaling (below).
 
 ### Scaling a Sprint the Team Has Outgrown
 
@@ -1663,7 +1667,7 @@ by a different team. Say sprint 1 ran with three people and a fourth has since j
 permanently: S1's result now drags the recommendation down for as long as it stays in the
 window, but excluding it would throw a real data point away.
 
-The same **Adjust capacity** dialog lists the sprints behind the figure, each with a
+The same **Adjust Capacity** dialog lists the sprints behind the figure, each with a
 percentage. Scale S1 to 133% and its result counts at four-people strength in the
 average — there's a team-size helper ("3 then, 4 now") that works the percentage out for
 you. The card shows a **⚖ scaled** badge and explains the working; the Compare Teams target
@@ -1709,8 +1713,8 @@ on:**
 
 | Where | What you see |
 |---|---|
-| Sprint view | A **⚑ Left out of the rolling average** banner spelling out what it does and doesn't change, and the badge on the sprint's own heading |
-| Sprint picker | `Sprint 2 — left out of the average`, before you even open it |
+| Sprint view | A **⚑ Left Out of the Rolling 5** banner spelling out what it does and doesn't change, and the badge on the sprint's own heading |
+| Sprint picker | `Sprint 2 — left out of the rolling 5`, before you even open it |
 | Team PI | A **⚑ Left out of the rolling 5** badge on the sprint's row, and a caption naming it as **included** in this PI's totals |
 | Rolling 5 | A badged line under the heading naming it and the reason, and a note on the numbers table explaining the gap in the sprint numbers |
 | Compare Teams | A ⚑ on the team's sprint count, and a line under the heading naming which team lost which sprint |
@@ -1744,7 +1748,7 @@ dropdown: **Auto** (the default — it follows your own system, Light or Midnigh
 with it while the page is open), Dark, Light, **Midnight** (deep indigo/navy — the base
 palette, and what Auto means by "dark") and Sepia. (Forest,
 Solarized and Synthwave were retired in August 2026; if you had one selected you'll now
-see Midnight.) Your choice is remembered
+get Auto.) Your choice is remembered
 in this browser and isn't part of your data, so it never goes into a backup file and a
 shared link never carries the sender's theme.
 
@@ -1797,12 +1801,15 @@ and whether Jira's totals matched) while the caret stays in the box. Small targe
 
 ## Getting the Numbers Out
 
-Every table in the app carries a **Copy** and a **⬇ CSV** button in its heading:
+Each of the six tables that [sort](#sorting-a-table) carries a **Copy** and a **⬇ CSV** button
+in its heading:
 
 | View | Table |
 |---|---|
 | **Team PI** | Sprint by sprint, with the PI total row |
 | **Rolling 5** | The sprints in the window |
+| **History** | Every sprint the team has recorded |
+| **PI Trend** | Every PI, oldest first |
 | **PI by Team** | Every team on the train, with the ART row |
 | **Compare Teams** | Every team, averaged across its sprints |
 
@@ -1837,7 +1844,7 @@ a shared view takes away, it takes away because it would *write*; this writes no
 only hand back figures already on the page — and letting the person you sent it to paste the
 table into their own notes is rather the point.
 
-For the whole dataset rather than one table, **Back up** still exports the complete JSON —
+For the whole dataset rather than one table, **Back Up** still exports the complete JSON —
 that's the one to keep, and the only one that can be restored.
 
 ## Getting a History In
@@ -1846,7 +1853,7 @@ The [Jira paste](#filling-a-sprint-from-jira) reads one sprint report. That is t
 for keeping up week to week and the wrong shape for *starting*: a team with three PIs behind it
 is eighteen sprints of seven figures typed by hand before the app can say anything about them.
 
-**Back up → Import a sprint history** takes the lot in one paste. Copy rows straight out of a
+**Back Up → Import a Sprint History** takes the lot in one paste. Copy rows straight out of a
 spreadsheet — tab-separated, or CSV — with a heading row on top:
 
 ```
@@ -1893,9 +1900,9 @@ column won't clear the goals you recorded, and a sprint you've marked *left out 
 average* stays left out — that's a decision you made in the app, not something a spreadsheet
 knows about. A blank cell in a column that *is* there is a real answer and does clear the field.
 
-**⬇ Download a template** hands you the headings with your current team's sprints already
+**⬇ Download a Template** hands you the headings with your current team's sprints already
 under them, so the shape is a file you can edit rather than a paragraph you have to interpret —
-and what comes out goes back in unchanged. **Paste an example** fills the box instead, for when
+and what comes out goes back in unchanged. **Paste an Example** fills the box instead, for when
 you'd rather change a number than start from nothing.
 
 ## Your Data
@@ -1915,11 +1922,15 @@ replaced by a "Data imported" or an Undo for the change that did not land, and a
 history that was turned away stays in its box, with the import window open again, so it can be
 imported onto the board now showing (2026-09-23).
 
-What's saved per sprint is the seven figures, its dates, its status, and — if you've set
-one — whether it's left out of the rolling average and which of the fixed reasons applies.
-A capacity adjustment saves as a percentage and a reason code against a team and a sprint
-slot. Any [target](#setting-your-own-targets) you have moved off its default saves as one
-whole number. Nothing else.
+What's saved per sprint is the eight point figures in [What It Tracks](#what-it-tracks), its
+dates, its status, whether its goal was met, and — if you've set them — whether it's left out
+of the rolling average (with which of the fixed reasons applies) and the percentage it is
+scaled by for planning. A capacity adjustment saves as a percentage and a reason code, against
+a team and a sprint slot or against the team itself. PI business value saves as three numbers
+per team per PI, the forecast card as the handful of numbers and ticks on it, and any
+[target](#setting-your-own-targets) you have moved off its default as one whole number. Beyond
+the names below and your view choices — where you were last looking, the ART picker, the two
+rolling tick boxes — nothing else.
 
 The names you type — teams, ARTs and PIs — are **capped at 120 characters as they're
 written**, not only on the way back in: the object you name is the one that reaches
@@ -1946,7 +1957,7 @@ race it. A delete made *inside* the **Teams, ARTs & PIs** window — a team, an 
 shows its Undo once you close the window, and the ten seconds start then. While a window is
 open, everything outside it is inert, so a toast raised underneath would show an Undo that
 could not be pressed and run out before you reached *Done*; the list itself already shows
-the row gone. A notice with nothing to press (Copy link's "Copied") still appears at once.
+the row gone. A notice with nothing to press (Copy Link's "Link copied") still appears at once.
 
 The confirmation before the delete **stays** anyway. There is only ever one toast on screen —
 a second replaces the first — so Undo is an offer rather than a guarantee, and an offer isn't
@@ -2037,7 +2048,7 @@ can't reach:
 
 - **A sprint by its label.** `2026.3` lists every sprint in that PI across every team;
   `S4` lists every team's fourth.
-- **Why a sprint was left out of your averages.** Searching `incident` or `absence` finds the
+- **Why a sprint was left out of your averages.** Searching `incident` or `away` finds the
   excluded sprints and says which reason each one carries — the one piece of writing in this
   app that no view puts in front of you.
 - **Where capacity was planned down.** A [planned capacity adjustment](#target-capacity-for-the-next-sprint)
@@ -2057,9 +2068,9 @@ always local, so once the page itself loads everything works: adding sprints, th
 the targets, export, share links, backup and restore. There is no longer any part of the app
 that needs the network — sync was the one exception, and it is gone.
 
-What's kept is only the app's own public files — the page, the stylesheet, the chart
-library, the icons and the [install manifest](#installing-it), the same files anyone can read
-on GitHub. **Nothing of yours is ever
+What's kept is only the app's own public files — the page, the privacy policy, the stylesheet,
+the chart library, the icons and the [install manifest](#installing-it), the same files anyone
+can read on GitHub. **Nothing of yours is ever
 put there**, which matters more than it sounds: every one of these apps shares a single
 browser origin, so that cache is not private to this app.
 
@@ -2124,7 +2135,7 @@ if they switch between them.
 
 You choose per link:
 
-- **Which teams** — the team you're looking at is ticked by default; **Select all** takes the
+- **Which teams** — the team you're looking at is ticked by default; **Select All** takes the
   lot, and the count above the list says where you are. Sharing one team doesn't reveal the
   others, or even the names of PIs that team never ran in. Once any team is on an ART the list
   is **grouped by ART**, teams on no ART last under *No ART*, and each ART's heading has a tick
@@ -2136,8 +2147,8 @@ You choose per link:
   Ticking it sends all three views that compare teams: Compare Teams, PI by Team and PI Trend.
   Left unticked, the recipient sees each team on its own and nothing that lines them up.
 
-A link only ever carries names, numbers and dates — there is no free-text anywhere in the
-data, so nothing written can travel by accident.
+A link only ever carries names, numbers, dates and codes picked from the app's fixed lists —
+there is no free-text anywhere in the data, so nothing written can travel by accident.
 
 ### How Much History
 
@@ -2312,8 +2323,8 @@ what the app stores and where — linked from the app's footer, beside a **How i
 to this README (GitHub renders it on the repo's front page), for anyone who wants more than
 the in-app ⓘ dialogs. Fellow Scrum Masters use this app with their own data, so the policy
 exists for them as much as for the author: what is stored, that it stays in their browser,
-that share links upload nothing, and — for anyone who used sync before it was removed — how
-to have the leftover copy deleted.
+that share links upload nothing, and — for anyone who used sync before it was removed — that
+the copies it kept were deleted on the day it went.
 
 A Content Security Policy `<meta>` tag in `index.html` **names no external origin at all**.
 Since sync was removed there is nothing for it to allow: no CDN, no Google, no analytics.
@@ -2423,7 +2434,8 @@ were sent is behind.
 The output is not committed — it is generated from `index.html`, which stays the only file
 that is written and tested, and it is rebuilt whenever the app changes. It needs the
 `markdown` package once (`pip3 install markdown`), to turn this README into the
-*How it works* window; the file it produces still carries no third-party code.
+*How it works* window; that package adds nothing to the file it produces, whose only
+third-party code is the Chart.js the app already carries.
 
 ### What Is Different in That Copy
 
@@ -2459,11 +2471,11 @@ employer equipment, funding or code went into it, and since 2026-08-20 it has no
 database behind it either: your data stays in your own browser.
 
 It holds no employer information either, and that is a property of the design rather than a
-promise: there is no free-text field anywhere in the app, and the storage whitelist admits
-only numbers, dates and short fixed labels. Text you paste in is parsed in the browser and
-thrown away — ticket keys, summaries and comments are never stored, transmitted or
-committed. Adding a stored field means adding it to that whitelist, or it is deliberately
-stripped.
+promise: there is no free-text field anywhere in the app, and the storage whitelist admits only
+numbers, dates, fixed codes and the short names you give your teams, ARTs and PIs. Text you
+paste in is parsed in the browser and thrown away — ticket keys, summaries and comments are
+never stored, transmitted or committed. Adding a stored field means adding it to that
+whitelist, or it is deliberately stripped.
 
 Share it freely: it is [MIT licensed](LICENSE), so anyone — including a company you work
 for — may use, modify and redistribute it. Running it inside an organisation conveys no
@@ -2504,9 +2516,10 @@ unchanged.
 
 Every page in this repo passes axe-core at WCAG 2.1 A and AA, the 2.2 AA additions and its
 best-practice rules, in all four themes, with data loaded, on every tab and in every window
-(last run 2026-09-05). The things axe cannot see are checked by hand the same day: a Tab
-through every view reading the focus ring, every window opened from the keyboard and closed
-with Esc, hover colours, a 320px-wide window, widened text spacing and reduced motion.
+(first run 2026-09-05; run again on 2026-09-23, and what that found was fixed the next day).
+The things axe cannot see are checked by hand alongside it: a Tab through every view reading
+the focus ring, every window opened from the keyboard and closed with Esc, hover colours, a
+320px-wide window, widened text spacing and reduced motion.
 
 **A window that saves puts the keyboard back where it was.** Saving redraws the page, which
 throws away the button the window was opened from — so after Save Sprint, Delete Sprint, Save

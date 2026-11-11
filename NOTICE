@@ -14,8 +14,10 @@ independent personal project:
   * No employer equipment, funding, source code or libraries were used.
   * No employer confidential or proprietary information is present in this
     repository or in the application. This is enforced by the design, not
-    only by convention: the app stores nothing but numbers, dates and short
-    fixed labels drawn from a whitelist. It has no free-text field anywhere.
+    only by convention: the app stores nothing but numbers, dates, codes
+    picked from fixed lists, and the short names the user gives their teams,
+    ARTs and PIs — each admitted by a whitelist. Beyond those names it has no
+    free-text field anywhere.
     Text pasted into it is parsed in the browser and discarded on the spot —
     ticket keys, summaries and comments are never stored, transmitted or
     committed. README.md documents the whitelist that enforces this.
