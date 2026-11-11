@@ -2032,7 +2032,7 @@ legend { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04
 #toast {
   position: fixed; left: 50%; right: auto; top: auto; bottom: 24px;
   margin: 0; transform: translateX(-50%);
-  background: var(--btn-bg); color: var(--btn-text); border: 0; padding: 10px 18px;
+  background: var(--btn-bg); color: var(--btn-text); border: 1px solid transparent; padding: 10px 18px;
   border-radius: 999px; font-size: var(--fs-sm); font-weight: 600; z-index: 100;
   opacity: 0; pointer-events: none; overflow: visible; transition: opacity .2s;
   display: flex; align-items: center; gap: 12px; max-width: min(92vw, 640px);
@@ -2355,7 +2355,7 @@ input:is([type="checkbox"], [type="radio"]) { flex: none; width: 1.25rem; height
     <!-- Find is "everything else" in the family's header order below, so it sits
          to the LEFT of the record picker, at the end of the row that grows into
          space rather than shoving the furniture sideways. -->
-    <button class="btn small" id="findBtn" type="button" title="Search your teams, ARTs, PIs and sprints (⌘K / Ctrl+K)"><span aria-hidden="true">⌕</span> Find</button>
+    <button class="btn small" id="findBtn" type="button" aria-keyshortcuts="Meta+K Control+K" title="Search your teams, ARTs, PIs and sprints (⌘K / Ctrl+K)"><span aria-hidden="true">⌕</span> Find</button>
     <label class="sr-only" for="teamSel">Team</label>
     <select id="teamSel" title="Which team you're looking at" hidden></select>
     <!-- Every button in this row wears a glyph in front of its word, the way Money
@@ -2567,7 +2567,7 @@ input:is([type="checkbox"], [type="radio"]) { flex: none; width: 1.25rem; height
       <p class="sub" style="margin:10px 0 8px">Open the sprint's <strong>Sprint Report</strong> in
         Jira, select the whole report and copy it, then paste it below. It is read as soon as
         it lands, and the figures appear underneath. Pressing
-        <strong>Use these numbers</strong> saves the sprint straight away, so you can't lose the
+        <strong>Use These Numbers</strong> saves the sprint straight away, so you can't lose the
         figures by closing this box — only Cancel undoes that save.</p>
       <!-- THE JIRA BOOKMARK (2026-10-30, decided with Charles). Jira Cloud won't
            answer a page on another site (no CORS), and a Jira token kept here would
@@ -2582,7 +2582,8 @@ input:is([type="checkbox"], [type="radio"]) { flex: none; width: 1.25rem; height
           <a class="btn" id="jiraBookmarkLink" href="#" draggable="true">Copy for Sprint Predictability</a>
         </p>
         <ol>
-          <li><strong>Drag that button to your bookmarks bar.</strong> No bar? Press
+          <li><strong>Drag that button to your bookmarks bar</strong> — or press it to copy its
+            address, then add a new bookmark and paste that as the address. No bar? Press
             <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> (<kbd>&#8984;</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> on a Mac).</li>
           <li>Open your board in Jira and click the bookmark.</li>
           <li>Pick the sprint from the list it shows, then press <strong>Copy</strong>.</li>
@@ -2595,7 +2596,7 @@ input:is([type="checkbox"], [type="radio"]) { flex: none; width: 1.25rem; height
           app still connects to nothing. To stop using it, delete the bookmark.</p>
         <details style="margin-top:8px">
           <summary>Show the Bookmark&rsquo;s Code</summary>
-          <pre class="jira-code" id="jiraBookmarkCode"></pre>
+          <pre class="jira-code" id="jiraBookmarkCode" tabindex="0" role="region" aria-label="The bookmark’s code"></pre>
         </details>
       </details>
       <label class="sr-only" for="jiraText">Pasted Jira Sprint Report</label>
@@ -2750,7 +2751,8 @@ input:is([type="checkbox"], [type="radio"]) { flex: none; width: 1.25rem; height
 <dialog id="searchDialog" aria-labelledby="searchDialogTitle">
   <h3 id="searchDialogTitle">Find</h3>
   <p>Your teams, the trains they are on, every PI and every sprint —
-    including why one was left out of an average and where capacity was planned down.</p>
+    including why one was left out of an average and where capacity was planned down. Press
+    <kbd>&#8984;K</kbd> or <kbd>Ctrl</kbd>+<kbd>K</kbd> anywhere to open this window.</p>
   <label class="sr-only" for="searchBox">Search</label>
   <input type="text" id="searchBox" autocomplete="off" spellcheck="false"
     placeholder="At least two characters…">
@@ -2777,7 +2779,7 @@ input:is([type="checkbox"], [type="radio"]) { flex: none; width: 1.25rem; height
        margin now — a section is one element, and the space above a heading
        cannot drift per dialog again. -->
   <section class="manage-sec">
-    <div class="row spread"><strong class="manage-head">Teams</strong>
+    <div class="row spread"><strong class="manage-head" role="heading" aria-level="4">Teams</strong>
       <button class="btn small" id="addTeamBtn">+ Add Team</button></div>
     <div class="tablewrap"><table aria-label="Teams"><tbody id="teamRows"></tbody></table></div>
     <!-- THE SAME BUTTON AGAIN, at the foot, once the list is long enough that
@@ -2795,7 +2797,7 @@ input:is([type="checkbox"], [type="radio"]) { flex: none; width: 1.25rem; height
     </div>
   </section>
   <section class="manage-sec">
-    <div class="row spread"><strong class="manage-head">ARTs</strong>
+    <div class="row spread"><strong class="manage-head" role="heading" aria-level="4">ARTs</strong>
       <button class="btn small" id="addArtBtn">+ Add ART</button></div>
     <p class="manage-note">An Agile Release Train groups teams
       together. It's a label only — every figure is still worked out per team — and the
@@ -2816,7 +2818,7 @@ input:is([type="checkbox"], [type="radio"]) { flex: none; width: 1.25rem; height
     </div>
   </section>
   <section class="manage-sec">
-    <div class="row spread"><strong class="manage-head">Program Increments</strong>
+    <div class="row spread"><strong class="manage-head" role="heading" aria-level="4">Program Increments</strong>
       <button class="btn small" id="addPiBtn">+ Add PI</button></div>
     <p class="manage-note">Each PI holds 6 sprints. They're listed
       oldest first — that order is what the rolling window walks back through.</p>
@@ -2855,7 +2857,7 @@ input:is([type="checkbox"], [type="radio"]) { flex: none; width: 1.25rem; height
 
   <section class="manage-sec">
     <div class="row spread">
-      <strong class="manage-head">Commitment completion — higher is better</strong>
+      <strong class="manage-head" role="heading" aria-level="4">Commitment completion — higher is better</strong>
     </div>
     <p class="manage-note">Between the two is amber.</p>
     <div class="grid two" style="margin-top:var(--sp-5)">
@@ -2872,7 +2874,7 @@ input:is([type="checkbox"], [type="radio"]) { flex: none; width: 1.25rem; height
 
   <section class="manage-sec">
     <div class="row spread">
-      <strong class="manage-head">Break-in, removed and carryover — lower is better</strong>
+      <strong class="manage-head" role="heading" aria-level="4">Break-in, removed and carryover — lower is better</strong>
     </div>
     <p class="manage-note">All three share one pair — they are
         the same measure of a plan not holding, read three ways.</p>
@@ -2890,7 +2892,7 @@ input:is([type="checkbox"], [type="radio"]) { flex: none; width: 1.25rem; height
 
   <section class="manage-sec">
     <div class="row spread">
-      <strong class="manage-head">PI predictability — a band, missable from either side</strong>
+      <strong class="manage-head" role="heading" aria-level="4">PI predictability — a band, missable from either side</strong>
     </div>
     <p class="manage-note">Above the ceiling is a finding too:
         a train that reliably lands well over it committed to less than it could deliver.</p>
@@ -6927,6 +6929,11 @@ function toast(msg, action) {
       btn.hidden = true;
       toast._hide = setTimeout(() => dropToast(el), 250);
       action.onClick();
+      /* Undo was pressed and Undo has gone (2026-11-11 review): the keyboard
+         lands on the view the undo just redrew, not on <body>. */
+      const on = document.activeElement;
+      if (!document.querySelector('dialog[open]')
+          && (!on || on === document.body || on === btn || !on.getClientRects().length)) focusView(true);
     };
   } else {
     btn.onclick = null;
@@ -7265,6 +7272,7 @@ function wireBoxes(view) {
 function setBoxShut(card, shut) {
   card.classList.toggle('boxshut', shut);
   const t = card.querySelector(':scope > .boxhead .box-toggle');
+  const hadFocus = !!t && document.activeElement === t;
   if (t) t.setAttribute('aria-expanded', shut ? 'false' : 'true');
   const key = card.dataset.boxkey;
   foldedBoxes = cleanFolds(shut ? foldedBoxes.concat(key) : foldedBoxes.filter(k => k !== key));
@@ -7272,6 +7280,9 @@ function setBoxShut(card, shut) {
   /* A folded card offers no full-screen button, and one that was filling the
      window comes back down with it. */
   syncMaxiButtons();
+  /* Folding the card that fills the window brings it back down, and moving a
+     node drops its focus (2026-11-11 review). The toggle keeps the keyboard. */
+  if (hadFocus && document.activeElement !== t) t.focus({ preventScroll: true });
   if (shut) return;
   /* A chart drawn inside a folded card sized itself to nothing; on the way open
      it measures again. */
@@ -8419,7 +8430,7 @@ function renderWelcome() {
   document.getElementById('welcomeSampleBtn').onclick = loadSample;
   document.getElementById('welcomeRestoreBtn').onclick = () => openModal(F('dataDialog'));
   document.getElementById('welcomePlanBtn').onclick = () => {
-    state.settings.forecastPlanning = true; save(); render();
+    state.settings.forecastPlanning = true; save(); render(); focusView(true);
   };
 }
 
@@ -8442,7 +8453,7 @@ function renderPlanning() {
     state.settings.forecastPlanning = false; save(); openManage(); addTeam();
   };
   F('planBackBtn').onclick = () => {
-    state.settings.forecastPlanning = false; save(); render();
+    state.settings.forecastPlanning = false; save(); render(); focusView(true);
   };
 }
 
@@ -9932,6 +9943,10 @@ function wireForecast(team, includeSix) {
     forecastClearAdjustments();
     save();
     render();
+    /* The render disables this button — nothing is left to reset — and a
+       disabled button cannot hold the keyboard (2026-11-11 review). */
+    const back = viewsEl.querySelector('#forecastAdjust > summary');
+    if (back) back.focus();
     toast('Adjustments cleared \u2014 this is the plain forecast again');
   };
   if (fold) fold.ontoggle = () => {
@@ -11228,7 +11243,7 @@ function artToolbar(shownCount, hiddenCount, extra) {
           </button>
           <div class="art-pick-menu" id="artFilterMenu" role="group"
                aria-labelledby="artFilterLbl" hidden>
-            <button type="button" class="art-pick-all" id="artFilterAll">
+            <button type="button" class="art-pick-all" id="artFilterAll" aria-pressed="${scope.length ? 'false' : 'true'}">
               <span class="art-pick-tick" aria-hidden="true">${scope.length ? '' : '✓'}</span>
               <span>All ARTs</span></button>
             <hr>
@@ -12898,9 +12913,16 @@ function jiraBookmarkSrc() {
   if (!link) return;
   link.href = 'javascript:' + encodeURIComponent(jiraBookmarkSrc());
   /* Clicked HERE it could only fail (connect-src 'none'), so a click explains. */
+  /* A PRESS COPIES THE BOOKMARK'S ADDRESS (2026-11-11 review). Dragging was the
+     only way to install it, which the keyboard cannot do: Enter said "drag this
+     button" and stopped. The address is this page's own code and holds nothing
+     of the reader's; it is pasted as a new bookmark's address. */
   link.addEventListener('click', (e) => {
     e.preventDefault();
-    toast('Drag this button to your bookmarks bar, then click it on your Jira board.');
+    const drag = 'Drag this button to your bookmarks bar, then click it on your Jira board.';
+    copyText(link.getAttribute('href') || '').then(ok => toast(ok
+      ? 'Bookmark address copied — add a new bookmark and paste it as the address. Or drag this button to your bookmarks bar.'
+      : drag));
   });
   F('jiraBookmarkCode').textContent = jiraBookmarkSrc();
 })();
@@ -13264,6 +13286,9 @@ function applyJiraNumbers() {
   if (prev !== null && F('f_carriedIn').value.trim() === '') set('f_carriedIn', prev);
   checkSprintForm();
   F('jiraBlock').open = false;
+  /* Closing the block hides the button just pressed; the keyboard goes to the
+     first of the figures it filled in (2026-11-11 review). */
+  F('f_committed').focus();
   /* Its numbers are in the boxes now; the paste itself is the one thing here that may
      hold a summary (copied off the Jira page rather than by the bookmark), so it does
      not sit on in the page once used. Never stored, and now not kept either. */
@@ -14015,7 +14040,22 @@ function rowActs(kind, thing, i, total) {
       aria-label="Move ${esc(thing.name)} ${word}">${glyph}</button>`;
   return `<span class="rowacts">${arrow(-1, '\u2191', 'up')}${arrow(1, '\u2193', 'down')}
     <button class="icon-btn danger" data-del-${kind}="${esc(thing.id)}"
-      title="Delete this ${kind}" aria-label="Delete ${esc(thing.name)}">&times;</button></span>`;
+      title="Delete this ${kindWord(kind)}" aria-label="Delete ${esc(thing.name)}">&times;</button></span>`;
+}
+/* "art" and "pi" are identifiers; read aloud they are words (2026-11-11 review). */
+function kindWord(kind) { return kind === 'art' ? 'ART' : kind === 'pi' ? 'PI' : kind; }
+/* A row's buttons are NAMED for the thing in it, and a rename does not redraw
+   the row — that would replace the box being typed in — so "Delete Team 7"
+   stayed on a row now called something else (2026-11-11 review). The names are
+   rewritten where they stand; the box itself is left alone. */
+function relabelRow(box, was, now) {
+  const tr = box.closest('tr');
+  if (!tr || !was || was === now) return;
+  tr.querySelectorAll('[aria-label]').forEach(el => {
+    if (el === box) return;
+    const label = el.getAttribute('aria-label');
+    if (label.indexOf(was) >= 0) el.setAttribute('aria-label', label.split(was).join(now));
+  });
 }
 
 /* Swap one place along a list, then put the keyboard back where it was. Without
@@ -14074,7 +14114,7 @@ manageDialog.addEventListener('focusout', (e) => {
 
 function nameCell(kind, thing, i) {
   return `<td><input type="text" data-name-${kind}="${esc(thing.id)}" maxlength="120"
-    value="${esc(thing.name)}" aria-label="Name of ${kind}, row ${i + 1}"></td>`;
+    value="${esc(thing.name)}" aria-label="Name of ${kindWord(kind)}, row ${i + 1}"></td>`;
 }
 
 /* The teams table on its own, markup and handlers together, because it is built
@@ -14118,7 +14158,9 @@ function renderManageTeamRows() {
     /* The same 120-char cap keepKnown enforces at the boundary: maxlength stops
        typing past it but not a paste, and save() pushes the object as-is. */
     if (!el.value.trim()) return;        // an emptied box is a pause, not a name — see nameCell
+    const was = t.name;
     t.name = el.value.slice(0, 120);
+    relabelRow(el, was, t.name);
     /* Deliberately NOT renderManage() — that would replace the box being typed
        in. render() redraws the pickers in the chrome, which is everywhere else a
        team's name appears. */
@@ -14202,7 +14244,9 @@ function renderManage() {
     const a = artById(el.dataset.nameArt);
     if (!a) return;
     if (!el.value.trim()) return;
+    const was = a.name;
     a.name = el.value.slice(0, 120);
+    relabelRow(el, was, a.name);
     save(); render();
     /* Only the rows that print this name — not the row it is being typed in. */
     renderManageTeamRows();
@@ -14211,7 +14255,9 @@ function renderManage() {
     const p = piById(el.dataset.namePi);
     if (!p) return;
     if (!el.value.trim()) return;
+    const was = p.name;
     p.name = el.value.slice(0, 120);
+    relabelRow(el, was, p.name);
     save(); render();
   });
   manageDialog.querySelectorAll('[data-move-art]').forEach(b => b.onclick = () =>
@@ -16431,6 +16477,11 @@ function loadSample() {
   state.settings.activeSprintNum = 4;
   state.settings.view = 'sprint';
   save(); render();
+  /* The button that was pressed has gone with the card it sat on (2026-11-11
+     review). Asked of its BOX, not of activeElement being <body>: the browser
+     drops focus from a removed or hidden button a frame later. */
+  const held = document.activeElement;
+  if (!held || held === document.body || !held.isConnected || !held.getClientRects().length) focusView(true);
   toast('Demo loaded — six teams, each named for what it shows');
 }
 

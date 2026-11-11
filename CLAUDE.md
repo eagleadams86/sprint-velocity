@@ -3634,3 +3634,73 @@ rounding at every band edge, every innerHTML site taking a name.
   24px was measured against the old 13px box; after the 20px tick-box rule (2026-10-27) every
   team's box sat half under the ART's. Measured live: the team box and the ART name now both
   start at the same x. **Flow Metrics carries the same block and got the same change.**
+
+## Fixes From the 2026-11-11 Review — no schema change
+
+Five parallel reviewers (figures, security, UI driven, WCAG, README), each briefed with the faults
+found in Flow Metrics the day before as leads. Five days after the 11-06 review with no commits
+between. Tests are in four `2026-11-11 review:` groups; suite 616 → 650 = EXPECTED. axe clean,
+no XSS (≈1,390 presses over planted payloads). README/NOTICE/privacy: 37 corrections (06fc41b).
+
+**Figures**
+- **`forecast()` multiplies before it divides and ceils through `ceilOf` (x − 1e-9).** `100 * 1.1`
+  ceiled to 111 ("100 points — 111 after growth"), and `100 * (57/100)` made 57 points take two
+  sprints. `atStanding(base)` is `base * standing / 100`.
+- **POINTS KEEP FRACTIONS — `formPoints()`, two decimals.** The form rounded each of its eight
+  boxes to a whole number on its own; a Jira paste of half-point stories previewed 1.5 of 2 and
+  SAVED 2 of 2. The eight boxes are `step="any"`. The importer uses the same function, REFUSES a
+  negative (it had zeroed it, whatever the 11-06 note said) and gives a NEW sprint the form's two
+  defaults when the sheet has no Total completed / Carried out column. **This reverses "story
+  points are whole numbers" in the form — Charles has been told; revert `formPoints` to
+  `Math.round` if whole points are wanted back.**
+- **`trimShareSprints` finds its newest PI over sprints that are not planned** (all of them if
+  there is nothing else). A sprint saved ahead made "This PI only" send one planned sprint.
+- **`deliveredNote()`**: PI Trend's Delivered tile gives the two sprint counts instead of a
+  movement when they differ. A total is only comparable over the same number of sprints.
+- A typed rate is quoted through `fmtNum`, not `Math.round`; `perSprintShown()` gives a next-PI
+  row one decimal when the whole number would not multiply out (pins changed: "13" → "12.5").
+- **`teamHoldsText()` / `holdingsText()`** — delete team, Delete All Data and Restore name
+  business value and capacity adjustments (and ARTs, and targets going back to defaults).
+- **`sanitizeIds` renumbers sprints whose PI is missing** past the team's unassigned run, as
+  `unassignPiSprints` does. They had landed two to a slot.
+
+**Boundaries**
+- **`decodeShare` caps a payload at `SHARE_MAX`** (200 teams, 30,000 sprints/plans/objectives,
+  1,000 ARTs/PIs). This narrows the old "left alone on purpose" 300,000-sprint note: teams ×
+  sprints was the amplifier — 1,000 × 30,000 fits 15k characters and took 73 s.
+- **`parsePoints` splits on the arrow alone** — `JIRA_ARROW`'s leading `\s*` was quadratic on a
+  cell of spaces. `JIRA_ARROW` itself is unchanged (JIRA_TOTAL embeds its source).
+- **Every team, ART and PI has a name at the boundary** ("Team 3" by position, counted in
+  `pruned`); both Team-column getters read `String(name || '')`. A nameless team threw in the
+  sort, and the sort is remembered.
+- `IMPORT_COLUMNS` is read with `hasOwnProperty`. `build-single.py` has Flow Metrics' three
+  guards (README HTML, `</style`, a real `--version` date).
+
+**On screen**
+- The ⤢ room on a chart card's band needed `:is(h2, .row.cardhead)` to out-rank the fold band's
+  padding — it had never applied since 2026-11-03. The folded band's −18px margin is
+  `@media screen`. `label.row:has(> input[type="checkbox"])` does not wrap.
+- `piEmptyReason()`: "This team has NO sprint", and only the ways out that exist.
+- Three "Click any sprint to edit it" sentences are dropped in a shared view; the forecast help
+  no longer says nothing is saved; `#adjustPreview`/`#bvPreview` are `.sub`, not `.warn`.
+- **`clampPct('')` is 100, not 0** — an emptied availability box saved a 0% team. Saving an
+  untouched Adjust Capacity window says "No adjustment — nothing changed" (`adjustmentPrint`).
+
+**Keyboard and screen reader**
+- Load Sample Data, Forecast Ahead, planning Back, Reset to No Adjustments, Use These Numbers,
+  the toast's Undo and a fold pressed in full screen all hand focus on. **A hidden or removed
+  button is still `document.activeElement` for a frame — test `getClientRects().length`.**
+- Pressing the Jira bookmark copies its address; the code `<pre>` is a focusable region.
+- `.manage-head` is `role="heading" aria-level="4"`; Find states ⌘K / Ctrl+K and carries
+  `aria-keyshortcuts`; `relabelRow()` renames a row's buttons as its name is typed;
+  `kindWord()` reads "ART"/"PI"; All ARTs has `aria-pressed`; the toast has a transparent border.
+
+**Raised with Charles, NOT changed:**
+- The Undo toast lasts 10 s and is last in the Tab order (WCAG 2.2.1) — keep it up until
+  dismissed, add Ctrl+Z, or move focus to it: a design choice.
+- PI Trend's tab appears once two PIs exist and one has a sprint; README says "once two PIs have
+  something recorded". Code or doc should move.
+- Targets has two "Red below (%)" and two "Red above (%)" labels (told apart only by section).
+- The header button says "Teams & PIs" and its window "Teams, ARTs & PIs".
+- Unproven: the carried-in prefill looks back one slot only; Copy (TSV) does not quote a cell
+  that opens with `"=`; workflow actions are pinned by tag, not SHA.

@@ -516,7 +516,8 @@ genuinely no estimate still reads as 0.
 
 Inside **📋 Paste from Jira**, **Or Let a Bookmark Copy It for You** gives you a bookmark that
 fetches the Sprint Report instead of you selecting and copying the page. Drag its button to your
-bookmarks bar once. Then:
+bookmarks bar once — or press it, which copies its address for you to paste into a new bookmark,
+so the keyboard can install it too. Then:
 
 1. Open your board in Jira and click the bookmark.
 2. Pick the sprint from the list of the board's twelve most recent.
@@ -685,6 +686,11 @@ moment you type your own figure.
 An empty box saves as 0 — most sprint data arrives from the Jira paste, where a figure that
 isn't there genuinely is nothing, and a `—` where the honest answer is "0 removed" just looks
 like missing data.
+
+**A fraction is kept**, to two decimals. Until 11 Nov 2026 each box was rounded to a whole number
+on its own, so a team estimating in half points saw three 0.5s finished out of four preview as
+1.5 of 2 and save as 2 of 2 — 100% where the truth is 75%. The form, the importer and a restored
+file now all keep the same figure.
 
 The one figure that still shows `—` is a percentage with nothing committed: there's no
 denominator to divide by, so it can't be a number, and those sprints stay out of averages
@@ -1877,7 +1883,11 @@ that is present and isn't a number stops its row, because "n/a" in a committed c
 always means the columns are one out, and reading it as 0 would import a plausible, wrong
 history. **The whole cell has to be the number**: a date sitting in the Committed column, `12abc`
 or `3 points` stops its row rather than importing as 2026, 12 or 3; `1,234` is a thousand, and
-`2,5` — a European two and a half — is refused rather than read as 25. The Sprint column takes a
+`2,5` — a European two and a half — is refused rather than read as 25. A **negative** figure
+stops its row too, and a decimal such as `2.5` is kept as it is. A **new** sprint from a sheet
+with no *Total completed* or *Carried out* column gets what the sprint form would have filled in
+— total completed is what was completed, and carried out is what was not finished — while a
+column that is there is believed, a zero in it included. The Sprint column takes a
 whole number. An end date before its start date stops the row too. A date has to be **on the calendar**, not just written `YYYY-MM-DD`: `2026-02-30`
 and `2026-13-01` stop their row the same way. The same test guards a Restore file and a share
 link, where a date that isn't one is emptied rather than kept.

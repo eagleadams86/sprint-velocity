@@ -106,7 +106,7 @@ function ok(cond, note, detail) {
    registers today, so ADDING a test never fails the build; removing one does,
    which is the moment to ask whether it should have gone. Lower it deliberately
    when a test is deliberately retired. */
-const EXPECTED = 616;
+const EXPECTED = 650;
 
 /* ── THE SUITE LEAVES STORAGE EXACTLY AS IT FOUND IT (2026-09-15 review) ──────
    The page header says "Read-only: nothing is saved", and it was not true: the
@@ -12467,6 +12467,60 @@ t('the single-file build refuses a README or theme that could run script', async
   ok(/README\.md renders to HTML that could run or load something/.test(src), 'the README guard');
   ok(/'<\/style' in css\.lower\(\)/.test(src), 'the theme guard');
   ok(/datetime\.date\.fromisoformat\(version\)/.test(src), 'and --version must be a real date');
+});
+
+group('2026-11-11 review: keyboard and screen reader');
+t('five presses that remove their own button hand the keyboard on', () => {
+  const body = (from, len) => APP_SRC.slice(APP_SRC.indexOf(from), APP_SRC.indexOf(from) + len);
+  ok(/!held\.getClientRects\(\)\.length\) focusView\(true\)/.test(body('function loadSample()', 20000)),
+     'Load Sample Data — asked of the button’s box, since a hidden button is still activeElement for a frame');
+  ok(/forecastPlanning = true; save\(\); render\(\); focusView\(true\)/.test(APP_SRC), 'Forecast Ahead');
+  ok(/forecastPlanning = false; save\(\); render\(\); focusView\(true\)/.test(APP_SRC), 'Back from planning');
+  ok(/querySelector\('#forecastAdjust > summary'\)/.test(body('resetBtn.onclick', 700)), 'Reset to No Adjustments');
+  ok(/F\('jiraBlock'\)\.open = false;[\s\S]{0,260}F\('f_committed'\)\.focus\(\)/.test(body('function applyJiraNumbers()', 4000)),
+     'Use These Numbers');
+  ok(/action\.onClick\(\);[\s\S]{0,420}focusView\(true\)/.test(body('function toast(msg, action)', 5000)), 'and the toast’s Undo');
+});
+t('folding a card keeps the keyboard on its toggle, full screen or not', () => {
+  const b = APP_SRC.slice(APP_SRC.indexOf('function setBoxShut('));
+  ok(/hadFocus && document\.activeElement !== t\) t\.focus\(\{ preventScroll: true \}\)/.test(b.slice(0, 1400)));
+});
+t('pressing the Jira bookmark copies its address — dragging is not the only way to install it', () => {
+  const d = w.document;
+  const b = APP_SRC.slice(APP_SRC.indexOf('(function wireJiraBookmark()'));
+  ok(/copyText\(link\.getAttribute\('href'\)/.test(b.slice(0, 1600)));
+  ok(/copy its\s+address/.test(d.getElementById('jiraBookmark').textContent), 'and the first step says so');
+  const pre = d.getElementById('jiraBookmarkCode');
+  ok(pre.tabIndex === 0 && pre.getAttribute('role') === 'region' && !!pre.getAttribute('aria-label'),
+     'the code box can be reached and scrolled from the keyboard');
+});
+t('the sections of Teams, ARTs & PIs and Targets are headings', () => {
+  const heads = [...w.document.querySelectorAll('.manage-head')];
+  eq(heads.length, 6);
+  ok(heads.every(h => h.getAttribute('role') === 'heading' && h.getAttribute('aria-level') === '4'));
+});
+t('Find says its shortcut on screen and to a screen reader, not only in a tooltip', () => {
+  const d = w.document;
+  ok(/Ctrl/.test(d.querySelector('#searchDialog p').textContent));
+  eq(d.getElementById('findBtn').getAttribute('aria-keyshortcuts'), 'Meta+K Control+K');
+});
+t('a renamed row’s buttons take the new name, and "art" and "pi" are read as words', () => {
+  const d = w.document, tb = d.createElement('table');
+  tb.innerHTML = '<tbody><tr>' + w.nameCell('art', { id: 'a1', name: 'Old Train' }, 0)
+    + '<td>' + w.rowActs('art', { id: 'a1', name: 'Old Train' }, 0, 2) + '</td></tr></tbody>';
+  const box = tb.querySelector('input');
+  eq(box.getAttribute('aria-label'), 'Name of ART, row 1');
+  ok(/Delete this ART/.test(tb.innerHTML), 'the tooltip too');
+  w.relabelRow(box, 'Old Train', 'New <Train>');
+  eq([...tb.querySelectorAll('button')].map(b => b.getAttribute('aria-label')),
+     ['Move New <Train> up', 'Move New <Train> down', 'Delete New <Train>']);
+  eq(box.getAttribute('aria-label'), 'Name of ART, row 1', 'the box’s own name is left alone');
+});
+t('All ARTs says whether it is the one chosen', () => {
+  ok(/id="artFilterAll" aria-pressed="\$\{scope\.length \? 'false' : 'true'\}"/.test(APP_SRC));
+});
+t('the toast has an edge in forced colours', () => {
+  ok(/#toast \{[\s\S]{0,260}border: 1px solid transparent;/.test(APP_SRC));
 });
 
 group('the suite leaves storage exactly as it found it (2026-09-15 review)');
