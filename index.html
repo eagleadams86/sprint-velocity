@@ -4836,7 +4836,6 @@ function forecast(teamId, points, includeSix) {
      slot wins outright there, so the source said 'sprint' and a standing 80% was
      dropped from the whole horizon (2026-09-15). */
   const standing = (!typed && t) ? standingAvailability(teamId) : null;
-  const lasting = standing === null ? 1 : standing / 100;
   /* Kept apart by WHAT THEY ARE rather than by which is bigger, because the card
      has to name each end ("the 20 they average", "the 17 they hit in 3 of the
      last 4") and those two sentences are not interchangeable. Which one is the
