@@ -520,14 +520,60 @@ bookmarks bar once — or press it, which copies its address for you to paste in
 so the keyboard can install it too. Then:
 
 1. Open your board in Jira and click the bookmark.
-2. Pick the sprint from the list of the board's twelve most recent.
+2. Tick the one sprint you want in the list of the board's twelve most recent, and untick the
+   rest. Press **Read Sprints**.
 3. Press **Copy**, paste into the sprint's Paste from Jira box, check the figures and press
    **Use These Numbers**.
 
 It copies the same four tables the Sprint Report page shows, with Jira's own section totals,
-so the checksum works exactly as it does on a hand copy. It copies only each issue's key, its
-`*` (joined after the sprint started) and its story points. Summaries never reach the
-clipboard.
+so the checksum works exactly as it does on a hand copy. For each sprint it copies only its two
+dates and whether it is still running, and for each issue only its key, its `*` (joined after
+the sprint started) and its story points. Summaries and sprint names never reach the clipboard.
+
+### Loading Several Sprints at Once
+
+The Sprint tab's **⬆︎ Load Sprints from Jira** button takes as many sprints as you ticked, in
+one paste (added 2026-12-15 — before it, five sprints was five rounds of bookmark and paste).
+
+1. Open your board in Jira and click the bookmark. **The last five finished sprints start
+   ticked.** The running sprint is at the top of the list, marked *(running)*, for you to tick
+   if you want it.
+2. Press **Read Sprints**, then **Copy**.
+3. In the app, pick the team, press **Load Sprints from Jira** and paste.
+4. Check the table, then press **Import**.
+
+**A bookmark added before 2026-12-15 reads one sprint.** A bookmark carries its own code, so
+delete the old one and drag the new one from this window or from Paste from Jira.
+
+The table shows one row per sprint: Jira's dates, the sprint this app thinks it is, the seven
+figures, and what will happen.
+
+- **Which sprint is it?** Jira knows a sprint's dates and nothing about this app's PIs or
+  sprint numbers, so the app works the slot out and shows it in a picker. A sprint you already
+  have is found by its dates. Otherwise it is counted from the nearest one at the team's
+  cadence, across PI boundaries. With no dates anywhere, they follow the team's last sprint.
+  **Change one picker and the sprints counted from it move with it**, so a run that is one out
+  is one correction.
+- **A sprint that would run past the last PI is not imported** until you add the next PI in
+  Teams & PIs or pick a slot. It is never filed on the No PI track by itself.
+- **A sprint that already has figures is replaced**, and keeps its goal, its own dates, its
+  capacity scale and its left-out setting. You are asked once, for the finished ones only.
+  One whose figures already match is left alone.
+- **A sprint whose rows do not add up to Jira's totals starts unticked.** Open that sprint's
+  report in Jira before ticking it.
+- **Carried in** is taken from the sprint before, as the sprint form does it.
+- The toast's **Undo** takes the whole load back.
+
+**The running sprint**, for planning the day before it ends. It loads as *in progress* — marked
+so by hand, because a sprint that overruns its planned end date would otherwise read as
+finished history. It feeds the averages and the next-sprint target only while **Count sprints
+that are still running** is on. Everything unfinished counts as carried out, so that figure
+reads high until the last stories close. Pull it again once Jira has closed it: the final
+figures replace it without a confirm, and the mark is dropped.
+
+A paste holding several sprints put into one sprint's own box is turned away, with a button
+that opens this window with the paste in it. Added together they would have been one plausible,
+wrong sprint.
 
 **Why a bookmark and not a button in the app.** Jira Cloud refuses requests from other
 websites, so this app could not reach Jira even with a token. Keeping a Jira token here would
@@ -544,6 +590,8 @@ the sprint rather than guessing, and copying the page by hand still works.
 - **To take it out of the app:** the feature is one commit on `main`, and the commit before it
   is tagged `pre-jira-bookmark`. Run `git revert <that commit>` and push. No stored field or
   schema changed, so saved data, backups and share links are untouched either way.
+- **To take out only the several-sprint load:** the commit before it is tagged
+  `pre-jira-multi-sprint`, and the same holds — nothing stored changed shape.
 
 ## Recording a Sprint Before It's Over
 
@@ -1858,6 +1906,8 @@ that's the one to keep, and the only one that can be restored.
 The [Jira paste](#filling-a-sprint-from-jira) reads one sprint report. That is the right shape
 for keeping up week to week and the wrong shape for *starting*: a team with three PIs behind it
 is eighteen sprints of seven figures typed by hand before the app can say anything about them.
+
+(For the last few sprints straight out of Jira, see [Loading Several Sprints at Once](#loading-several-sprints-at-once) — the same window, opened from the Sprint tab.)
 
 **Back Up → Import a Sprint History** takes the lot in one paste. Copy rows straight out of a
 spreadsheet — tab-separated, or CSV — with a heading row on top:

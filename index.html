@@ -1159,6 +1159,9 @@ th .tile-help, td .tile-help { vertical-align: 1px; }
 #importText { font-family: var(--font-mono);
   min-height: 120px; white-space: pre; overflow-wrap: normal; overflow-x: auto; }
 #importDialog table { font-size: var(--fs-xs); }
+/* Showing Jira sprints it is the working width — ten columns, seven of them
+   figures, where the spreadsheet preview has six. */
+#importDialog.wide { max-width: 1100px; }
 /* Why a row can't be used, in the cell where the row is. It is the same red the
    .warn line uses — and like every other colour in this app it is never the only
    signal: the cell holds the whole sentence. */
@@ -1707,6 +1710,15 @@ details.danger-zone > summary:hover { color: var(--text-primary); }
 .sprint-bar > .row { flex: 1; min-width: 0; }
 .sprint-bar > .row > select { max-width: 100%; }
 .sprint-bar > .btn { flex: none; }
+/* The two buttons at the bar's right end (2026-12-15, when Load Sprints from Jira
+   joined Add/Edit Sprint). Side by side where there is room; on a phone they stack
+   and the longer label drops a word, so the pickers keep the width the note above
+   is protecting. */
+.sprint-bar > .sprint-acts { flex: none; flex-wrap: nowrap; justify-content: flex-end; }
+@media (max-width: 600px) {
+  .sprint-bar > .sprint-acts { flex-direction: column; align-items: stretch; }
+  .sprint-acts .wide { display: none; }
+}
 label.field { display: block; font-size: var(--fs-xs); color: var(--text-secondary);
   font-weight: 600; margin-bottom: 4px; }
 .grid-fields { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
@@ -2586,13 +2598,18 @@ input:is([type="checkbox"], [type="radio"]) { flex: none; width: 1.25rem; height
             address, then add a new bookmark and paste that as the address. No bar? Press
             <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> (<kbd>&#8984;</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> on a Mac).</li>
           <li>Open your board in Jira and click the bookmark.</li>
-          <li>Pick the sprint from the list it shows, then press <strong>Copy</strong>.</li>
+          <li>Tick the sprint in the list it shows — untick the others — then press
+            <strong>Read Sprints</strong> and <strong>Copy</strong>.</li>
           <li>Paste into the box below, check the figures and press <strong>Use These Numbers</strong>.</li>
         </ol>
+        <p class="sub" style="margin:8px 0 0">For several sprints at once, leave them ticked and
+          paste into <strong>Load Sprints from Jira</strong> on the Sprint tab instead: this box
+          fills one sprint.</p>
         <p class="sub" style="margin:8px 0 0">It runs inside your Jira tab on the sign-in you
           already have, so there is no password or token to give it. It only reads, and copies
-          only each issue&rsquo;s key, whether it joined after the sprint started, and its story
-          points &mdash; never a summary. The text goes to your clipboard and nowhere else. This
+          only each sprint&rsquo;s two dates and whether it is still running, and each issue&rsquo;s
+          key, whether it joined after the sprint started, and its story points &mdash; never a
+          summary, never a sprint&rsquo;s name. The text goes to your clipboard and nowhere else. This
           app still connects to nothing. To stop using it, delete the bookmark.</p>
         <details style="margin-top:8px">
           <summary>Show the Bookmark&rsquo;s Code</summary>
@@ -2984,6 +3001,7 @@ input:is([type="checkbox"], [type="radio"]) { flex: none; width: 1.25rem; height
      yes/no — the same set the sprint form can write. -->
 <dialog id="importDialog" aria-labelledby="importTitle">
   <h3 id="importTitle">Import a Sprint History</h3>
+  <div id="importIntroSheet">
   <p class="sub">Paste rows from a spreadsheet — tab-separated straight out of Excel, or CSV.
     The first row has to be the headings. Everything is checked and shown below before
     anything is saved, and nothing is written until you press Import.</p>
@@ -2994,8 +3012,27 @@ input:is([type="checkbox"], [type="radio"]) { flex: none; width: 1.25rem; height
     <span class="muted" style="font-size:var(--fs-xs)">The template carries the headings, and this
       team's sprints if it has any — so the shape is a file rather than a paragraph.</span>
   </div>
+  </div>
+  <!-- THE SAME WINDOW, OPENED FOR JIRA (2026-12-15). The box reads either shape
+       whichever way it was opened; these are only the words around it. The second
+       copy of the bookmark is here because this is where a reader finds out the
+       one on their bar reads a single sprint. -->
+  <div id="importIntroJira" hidden>
+  <p class="sub">On your Jira board, click the <strong>Copy for Sprint Predictability</strong>
+    bookmark, tick the sprints you want — the last five finished ones start ticked, and the
+    running one is there to tick — and press Copy. Paste below. They land on
+    <strong id="importJiraTeam"></strong>. Everything is checked and shown before anything is
+    saved, and nothing is written until you press Import.</p>
+  <div class="row" style="gap:8px;flex-wrap:wrap">
+    <a class="btn small" id="jiraBookmarkLink2" href="#" draggable="true">Copy for Sprint Predictability</a>
+    <button class="btn small" id="importJiraSampleBtn" type="button">Paste an Example</button>
+    <span class="muted" style="font-size:var(--fs-xs)">Drag that bookmark to your bookmarks bar, or
+      press it to copy its address. One added before 15 December 2026 reads a single sprint —
+      delete it and add this one.</span>
+  </div>
+  </div>
 
-  <label class="field" for="importText" style="margin-top:12px">Rows</label>
+  <label class="field" for="importText" id="importTextLabel" style="margin-top:12px">Rows</label>
   <textarea id="importText" rows="8" spellcheck="false"
     aria-describedby="importCols"
     placeholder="team	pi	sprint	start	end	committed	committed completed	total completed	added	removed	carried in	carried out	goal"></textarea>
@@ -8554,8 +8591,10 @@ function renderSprintView() {
              the pickers then, and inverted it was the one loud thing on a page
              already full of figures. -->
         ${viewOnly ? '' :
-          `<button class="btn${s ? '' : ' primary'}" id="editSprintBtn">${
-            s ? 'Edit Sprint' : 'Add Sprint'}</button>`}
+          `<div class="row sprint-acts">
+            <button class="btn" id="loadJiraBtn" type="button"><span aria-hidden="true">⬆︎</span> Load <span class="wide">Sprints </span>from Jira</button>
+            <button class="btn${s ? '' : ' primary'}" id="editSprintBtn">${
+            s ? 'Edit Sprint' : 'Add Sprint'}</button></div>`}
       </div>
     </div>`;
 
@@ -8761,6 +8800,8 @@ function wireSprintSelectors(piId, numSel) {
   if (numEl) numEl.onchange = () => {
     state.settings.activeSprintNum = Number(numEl.value); save(); renderKeeping(numEl);
   };
+  const loadJira = document.getElementById('loadJiraBtn');
+  if (loadJira) loadJira.onclick = () => openImport('jira');
   const edit = document.getElementById('editSprintBtn');
   if (edit) edit.onclick = () => openSprint(activeTeam().id, piId, numSel);
 }
@@ -12743,11 +12784,12 @@ let jiraDerived = null;
 function jiraBookmarkSrc() {
   return String.raw`/* Copy for Sprint Predictability - a bookmark that runs on YOUR Jira tab.
    It reads (never writes) through the Jira sign-in that tab already has, so
-   there is no token anywhere. It asks Jira for one sprint's Sprint Report and
-   copies only what the report's tables hold that this app reads: each issue's
-   key, whether it was added after the sprint started, and its story points.
-   Summaries are never copied. The text goes to your clipboard, and nowhere
-   else, for you to paste into a sprint's Paste from Jira box. */
+   there is no token anywhere. It asks Jira for the Sprint Report of each
+   sprint you tick and copies only what this app reads: the sprint's two
+   dates and whether it is still running, and for each issue its key, whether
+   it was added after the sprint started, and its story points. Summaries and
+   sprint names are never copied. The text goes to your clipboard, and nowhere
+   else, for you to paste into Sprint Predictability. */
 (function () {
   'use strict';
   var KEY_RE = /^[A-Z][A-Z0-9_]{0,9}-[0-9]{1,6}$/;
@@ -12806,7 +12848,44 @@ function jiraBookmarkSrc() {
     return { text: lines.join('\n'), count: count };
   }
 
-  var api = { toReport: toReport, SECTIONS: SECTIONS };
+  /* A sprint's day as YYYY-MM-DD on this computer's calendar, or nothing when
+     Jira gave none. */
+  function day(v) {
+    if (typeof v !== 'string' || !v) return '';
+    var d = new Date(v);
+    if (isNaN(d.getTime())) return '';
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+
+  /* One sprint as a block: a line holding its two dates and whether it is
+     still running, then its report. The sprint's NAME is never copied. */
+  function toBlock(sprint, contents) {
+    var t = toReport(contents);
+    var head = 'Sprint\t' + day(sprint && sprint.startDate) + '\t' + day(sprint && sprint.endDate) +
+      '\t' + (sprint && sprint.state === 'active' ? 'running' : 'finished');
+    return { text: head + (t.text ? '\n' + t.text : ''), count: t.count };
+  }
+
+  /* The board's most recent sprints, newest first. */
+  function recentOf(list, max) {
+    return list.filter(function (s) { return s && /^\d+$/.test(String(s.id)); })
+      .sort(function (a, b) { return String(b.startDate || '').localeCompare(String(a.startDate || '')); })
+      .slice(0, max);
+  }
+  /* Which of them start out ticked: the last five FINISHED ones. A running
+     sprint is offered, and left for the reader to tick. */
+  function tickedByDefault(recent) {
+    var n = 0;
+    return recent.map(function (s) {
+      if (s.state === 'active' || n >= 5) return false;
+      n += 1;
+      return true;
+    });
+  }
+
+  var api = { toReport: toReport, toBlock: toBlock, day: day, recentOf: recentOf,
+    tickedByDefault: tickedByDefault, SECTIONS: SECTIONS };
   if (window.SV_JIRA_BOOKMARK_TEST) { window.SV_JIRA_BOOKMARK = api; return; }
 
   /* -- Everything below talks to Jira, read-only, on this tab's own sign-in -- */
@@ -12854,7 +12933,7 @@ function jiraBookmarkSrc() {
   function say(t) { msg.textContent = t; }
   function close() { box.remove(); }
   function fail(e) {
-    say('Couldn\u2019t read the sprint: ' + (e && e.message ? e.message : e) +
+    say('Couldn\u2019t read the sprints: ' + (e && e.message ? e.message : e) +
       '. Run this from a tab showing your Jira board, or copy the Sprint Report page instead.');
     row.textContent = '';
     button('Close', close);
@@ -12868,6 +12947,27 @@ function jiraBookmarkSrc() {
   board = String(board).trim();
   say('Finding the sprints on board ' + board + '\u2026');
 
+  /* The copied text is ready: say how much, and offer Copy. */
+  function ready(blocks) {
+    var text = blocks.map(function (b) { return b.text; }).join('\n');
+    var issues = blocks.reduce(function (a, b) { return a + b.count; }, 0);
+    var what = blocks.length === 1 ? '1 sprint' : blocks.length + ' sprints';
+    var where = blocks.length === 1
+      ? 'Paste into Load Sprints from Jira, or into a sprint\u2019s Paste from Jira box, in Sprint Predictability.'
+      : 'Press Load Sprints from Jira in Sprint Predictability and paste.';
+    row.textContent = '';
+    if (!issues) { say('Those sprints have no issues in their reports.'); button('Close', close); return; }
+    say(what + ' (' + issues + ' issues) ready. Copy, then: ' + where);
+    var copy = button('Copy', function () {
+      navigator.clipboard.writeText(text).then(function () {
+        say('Copied ' + what + '. ' + where);
+        copy.remove();
+      }, function () { say('Your browser refused the clipboard. Try Copy again.'); });
+    });
+    button('Close', close);
+    copy.focus();
+  }
+
   var sprints = [];
   function page(at) {
     return get('/rest/agile/1.0/board/' + board + '/sprint?state=closed,active&maxResults=50&startAt=' + at)
@@ -12877,38 +12977,61 @@ function jiraBookmarkSrc() {
       });
   }
   page(0).then(function () {
-    var recent = sprints.filter(function (s) { return s && /^\d+$/.test(String(s.id)); })
-      .sort(function (a, b) { return String(b.startDate || '').localeCompare(String(a.startDate || '')); })
-      .slice(0, 12);
+    var recent = recentOf(sprints, 12);
     if (!recent.length) throw new Error('board ' + board + ' has no started sprints');
-    var pick = window.prompt('Copy for Sprint Predictability\n\nWhich sprint? Type its number.\n\n' +
-      recent.map(function (s, i) {
-        return (i + 1) + '. ' + String(s.name || '').slice(0, 60) + (s.state === 'active' ? ' (running)' : '');
-      }).join('\n'), '1');
-    var n = parseInt(pick, 10);
-    if (!(n >= 1 && n <= recent.length)) { close(); return null; }
-    say('Reading the Sprint Report\u2026');
-    return get('/rest/greenhopper/1.0/rapid/charts/sprintreport?rapidViewId=' + board +
-      '&sprintId=' + recent[n - 1].id);
-  }).then(function (rep) {
-    if (rep === null) return;
-    var t = toReport(rep && rep.contents);
-    if (!t.count) { say('That sprint has no issues in its report.'); button('Close', close); return; }
-    say(t.count + ' issues are ready. Copy them, then paste into the sprint\u2019s ' +
-      'Paste from Jira box in Sprint Predictability.');
-    var copy = button('Copy', function () {
-      navigator.clipboard.writeText(t.text).then(function () {
-        say('Copied ' + t.count + ' issues. Paste them into Sprint Predictability.');
-        copy.remove();
-      }, function () { say('Your browser refused the clipboard. Try Copy again.'); });
+    var ticks = tickedByDefault(recent);
+    say('Tick the sprints to copy from board ' + board + '. The last five finished ones are ticked.');
+    var list = document.createElement('div');
+    list.style.margin = '0 0 12px';
+    list.style.maxHeight = '50vh';
+    list.style.overflow = 'auto';
+    var boxes = recent.map(function (s, i) {
+      var l = document.createElement('label');
+      var c = document.createElement('input');
+      l.style.display = 'block';
+      l.style.padding = '3px 0';
+      l.style.cursor = 'pointer';
+      c.type = 'checkbox';
+      c.checked = ticks[i];
+      c.style.margin = '0 8px 0 0';
+      l.appendChild(c);
+      l.appendChild(document.createTextNode(String(s.name || '').slice(0, 60) +
+        (s.state === 'active' ? ' (running)' : '')));
+      list.appendChild(l);
+      return c;
+    });
+    box.insertBefore(list, row);
+    var go = button('Read Sprints', function () {
+      /* Oldest first, the order a history is read in. */
+      var chosen = recent.filter(function (s, i) { return boxes[i].checked; }).reverse();
+      if (!chosen.length) { say('Tick at least one sprint.'); return; }
+      list.remove();
+      row.textContent = '';
+      var blocks = [];
+      function next(i) {
+        if (i >= chosen.length) { ready(blocks); return null; }
+        say('Reading sprint ' + (i + 1) + ' of ' + chosen.length + '\u2026');
+        return get('/rest/greenhopper/1.0/rapid/charts/sprintreport?rapidViewId=' + board +
+          '&sprintId=' + chosen[i].id).then(function (rep) {
+          blocks.push(toBlock(chosen[i], rep && rep.contents));
+          return next(i + 1);
+        });
+      }
+      Promise.resolve().then(function () { return next(0); }).catch(fail);
     });
     button('Close', close);
-    copy.focus();
+    go.focus();
   }).catch(fail);
 })();`;
 }
 (function wireJiraBookmark() {
-  const link = F('jiraBookmarkLink');
+  /* Two copies of the one link since 2026-12-15: in a sprint's Paste from Jira
+     block, and in the Load Sprints from Jira window. Same address, same press. */
+  ['jiraBookmarkLink', 'jiraBookmarkLink2'].forEach(wireJiraBookmarkLink);
+  F('jiraBookmarkCode').textContent = jiraBookmarkSrc();
+})();
+function wireJiraBookmarkLink(id) {
+  const link = F(id);
   if (!link) return;
   link.href = 'javascript:' + encodeURIComponent(jiraBookmarkSrc());
   /* Clicked HERE it could only fail (connect-src 'none'), so a click explains. */
@@ -12923,8 +13046,7 @@ function jiraBookmarkSrc() {
       ? 'Bookmark address copied — add a new bookmark and paste it as the address. Or drag this button to your bookmarks bar.'
       : drag));
   });
-  F('jiraBookmarkCode').textContent = jiraBookmarkSrc();
-})();
+}
 /* Reads whatever is in the paste box and draws the figures, or hides them when
    the box is empty. Called 300ms after the box stops changing, the way Flow
    Metrics plans a paste; svReadJiraNow() is the suite's way to "stop typing". */
@@ -12938,6 +13060,34 @@ function readJiraPaste() {
     box.hidden = true;
     jiraDerived = null;
     status.textContent = '';
+    return;
+  }
+  /* SEVERAL SPRINTS IN A BOX THAT FILLS ONE (2026-12-15). The bookmark now copies
+     as many sprints as were ticked, and read here they would be added together
+     into one sprint's figures — a plausible, wrong sprint, with every total
+     matching. So more than one block is turned away, with the way to the window
+     that takes them. One block reads as it always has: its date line sits above
+     the first heading, where this parser has never looked. */
+  const several = splitJiraSprints(F('jiraText').value).length;
+  if (several > 1) {
+    jiraDerived = null;
+    box.hidden = false;
+    box.innerHTML = `<p class="note-warn" style="margin:0 0 8px">That paste holds ${several} sprints,
+      and this box fills one.</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn primary" id="jiraToLoadBtn">Open Load Sprints from Jira</button>
+        <span class="muted" style="font-size:var(--fs-xs)">It opens with this paste in its box. This
+          form closes, and nothing typed into it is saved.</span>
+      </div>`;
+    status.textContent = `That paste holds ${several} sprints, and this box fills one. `
+      + 'Open Load Sprints from Jira is below.';
+    F('jiraToLoadBtn').onclick = () => {
+      const text = F('jiraText').value;
+      F('jiraText').value = '';
+      readJiraPaste();
+      sprintDialog.close();
+      openImport('jira', text);
+    };
     return;
   }
   const parsed = parseJiraSprintReport(F('jiraText').value);
@@ -15232,12 +15382,393 @@ function parseImport(text, fallbackTeamId) {
   return { rows, fatal: '' };
 }
 
+/* ═══════════ Several Jira sprints in one paste (2026-12-15) ═══════════════
+   Asked for by Charles: the bookmark read one sprint and the paste box filled
+   one sprint, so the last five meant five rounds of both. The bookmark now
+   copies every sprint ticked on its list, each as a BLOCK — one line of
+   `Sprint <start> <end> finished|running`, tab-separated, then the same report
+   text parseJiraSprintReport() has always read — and this turns the blocks
+   into the plan the import window already knows how to preview and apply.
+
+   ADDITIVE, like the bookmark it extends: no stored field, no SCHEMA bump, no
+   keepKnown() change, no CSP change. Tag `pre-jira-multi-sprint` is the commit
+   before it. What it writes is what the sprint form writes — seven figures, two
+   dates, and a status from the enum.
+
+   The block line is four cells and every one is shape-checked here: the word,
+   two real dates (or nothing), and one of two fixed words. A sprint's NAME is
+   never copied by the bookmark and there is nowhere in this shape for one. */
+const JIRA_BLOCK_MAX = 12;
+function jiraSprintHead(line) {
+  const c = String(line).split('\t').map(x => x.trim());
+  if (c.length !== 4 || c[0] !== 'Sprint') return null;
+  if (c[3] !== 'finished' && c[3] !== 'running') return null;
+  if ((c[1] && !isRealDate(c[1])) || (c[2] && !isRealDate(c[2]))) return null;
+  /* A pair the sprint form would refuse (datesBackwards) is no dates at all. */
+  const back = c[1] && c[2] && c[2] < c[1];
+  return { startDate: back ? '' : c[1], endDate: back ? '' : c[2], running: c[3] === 'running' };
+}
+function splitJiraSprints(text) {
+  const blocks = [];
+  let cur = null;
+  String(text || '').split(/\r?\n/).forEach(line => {
+    const h = jiraSprintHead(line);
+    if (h) { cur = Object.assign(h, { i: blocks.length, lines: [] }); blocks.push(cur); }
+    else if (cur) cur.lines.push(line);
+  });
+  return blocks;
+}
+
+/* A slot from its absolute index — slotIndex() backwards. Null where there is no
+   such slot: past the last PI, or before the first one. A step off either end of
+   the PIs is NOT quietly filed on the No PI track, which is the team's pre-PI
+   history (see nextUnassignedSlot); the row says it has nowhere to go instead. */
+function slotAtIndex(idx) {
+  if (idx >= 0) {
+    const pi = state.pis[Math.floor(idx / SPRINTS_PER_PI)];
+    return pi ? { piId: pi.id, sprintNumber: (idx % SPRINTS_PER_PI) + 1 } : null;
+  }
+  const n = idx - PI_LESS_BAND + 1;
+  return n >= 1 && n <= MAX_SPRINT_NO ? { piId: null, sprintNumber: n } : null;
+}
+const slotKeyOf = (piId, n) => (piKey(piId) || '') + '|' + n;
+/* A picker value back into a slot, or null — it is read out of the DOM, so it is
+   checked like anything else from outside. */
+function slotFromKey(key) {
+  const m = /^([A-Za-z0-9_-]{0,64})\|(\d{1,3})$/.exec(String(key));
+  if (!m) return null;
+  const n = Number(m[2]);
+  if (m[1]) return piById(m[1]) && n >= 1 && n <= SPRINTS_PER_PI ? { piId: m[1], sprintNumber: n } : null;
+  return n >= 1 && n <= MAX_SPRINT_NO ? { piId: null, sprintNumber: n } : null;
+}
+/* Every slot a pasted sprint could be given: each PI's six, and — for a team that
+   has a No PI track, or an app with no PIs — that track's sprints and the next
+   few past them. */
+function jiraSlotOptions(teamId, count) {
+  const mine = teamSprints(teamId);
+  const has = new Set(mine.map(s => slotKeyOf(s.piId, s.sprintNumber)));
+  const out = [];
+  const add = (piId, n) => {
+    const key = slotKeyOf(piId, n);
+    if (!out.some(o => o.key === key)) out.push({ piId, sprintNumber: n, key, taken: has.has(key) });
+  };
+  if (!state.pis.length || mine.some(s => !s.piId)) {
+    mine.filter(s => !s.piId).forEach(s => add(null, s.sprintNumber));
+    const next = mine.some(s => !s.piId) ? nextUnassignedSlot(teamId) : 1;
+    for (let i = 0; i < count && next + i <= MAX_SPRINT_NO; i++) add(null, next + i);
+  }
+  state.pis.forEach(p => { for (let n = 1; n <= SPRINTS_PER_PI; n++) add(p.id, n); });
+  return out;
+}
+
+const JIRA_FIGURES = ['committed', 'committedCompleted', 'totalCompleted', 'added',
+                      'removed', 'addedThenRemoved', 'carriedOut'];
+
+/* The blocks as a plan: one row per sprint, each already decided — which slot it
+   takes, what it would write, and if it would write nothing, why not. Same
+   contract as parseImport(): nothing here touches `state`, and Import writes the
+   very objects the preview drew.
+
+   WHICH SPRINT IS IT? Jira knows a sprint's dates and nothing of this app's PIs
+   or sprint numbers, so the slot is worked out, in this order, and shown in a
+   picker for the reader to correct:
+     1. a slot the reader PICKED for that sprint (`choice.pins`);
+     2. a sprint this team already has whose dates hold the middle day of Jira's
+        — the middle, because a hand-typed Monday and Jira's Tuesday planning
+        are the same sprint;
+     3. counted from the nearest sprint already placed (or, with none, the
+        nearest dated sprint the team has) at the team's cadence;
+     4. with nothing dated anywhere, the slot after the team's last sprint, and
+        on from there.
+   A picked slot is an anchor for rule 3, so correcting ONE sprint moves the ones
+   counted from it — five wrong guesses are one change, not five.
+
+   `choice` is { pins: { block: slotKey }, ticks: { block: bool } } — what the
+   reader has changed in the preview. */
+function planJiraImport(text, teamId, choice) {
+  const blocks = splitJiraSprints(text);
+  const plan = { rows: [], fatal: '', jira: true };
+  if (!blocks.length) return plan;
+  const team = teamById(teamId);
+  if (!team) { plan.fatal = 'Pick a team first — these sprints land on the team you are looking at.'; return plan; }
+  if (blocks.length > JIRA_BLOCK_MAX) {
+    plan.fatal = `That is ${blocks.length} sprints — this takes ${JIRA_BLOCK_MAX} at a time.`;
+    return plan;
+  }
+  const pins = (choice && choice.pins) || {}, ticks = (choice && choice.ticks) || {};
+
+  /* Oldest first, the order a history is read in — but only when every block can
+     be dated; otherwise the order they were pasted in is all there is. */
+  const order = blocks.every(b => b.startDate)
+    ? blocks.slice().sort((a, b) => a.startDate.localeCompare(b.startDate) || a.i - b.i)
+    : blocks.slice();
+  order.forEach((b, ord) => { b.ord = ord; b.day = b.startDate ? dayNum(b.startDate) : null; });
+
+  const mine = teamSprints(team.id);
+  const cad = teamCadence(team.id);
+  /* The stride between sprints, in days: the team's own where it has one, else
+     the SMALLEST gap between two pasted sprints (a skipped sprint makes a gap
+     bigger, never smaller), else one sprint's length snapped to whole weeks. */
+  const days = order.filter(b => b.day !== null).map(b => b.day);
+  const gaps = days.slice(1).map((d, i) => d - days[i]).filter(g => g > 0);
+  const whole = order.find(b => b.startDate && b.endDate);
+  const stride = cad ? cad.stride
+    : gaps.length ? Math.min(...gaps)
+    : whole ? Math.max(7, Math.round((dayNum(whole.endDate) - dayNum(whole.startDate) + 1) / 7) * 7)
+    : 0;
+
+  const used = new Map();              // slot index → the block that has it
+  const take = (b, slot, how) => {
+    if (!slot) return;
+    const idx = slotIndex(slot.piId, slot.sprintNumber);
+    if (used.has(idx)) { b.clash = true; return; }
+    used.set(idx, b);
+    b.slot = slot; b.idx = idx; b.how = how;
+  };
+
+  /* 1 — picked by the reader. */
+  order.forEach(b => {
+    if (Object.prototype.hasOwnProperty.call(pins, b.i)) { b.pinned = true; take(b, slotFromKey(pins[b.i]), 'pin'); }
+  });
+  /* 2 — a sprint the team already has, by its dates. */
+  const dated = mine.filter(s => s.startDate && s.endDate);
+  order.forEach(b => {
+    if (b.pinned || b.day === null) return;
+    const mid = b.endDate ? Math.floor((b.day + dayNum(b.endDate)) / 2) : b.day;
+    const hit = dated.find(s => dayNum(s.startDate) <= mid && mid <= dayNum(s.endDate)
+      && !used.has(slotIndex(s.piId, s.sprintNumber)));
+    if (hit) take(b, { piId: piKey(hit.piId), sprintNumber: hit.sprintNumber }, 'dates');
+  });
+  /* 3 and 4 — counted from an anchor. */
+  const nearest = (list, of) => list.reduce((best, a) => (!best || of(a) < of(best) ? a : best), null);
+  order.forEach(b => {
+    if (b.pinned || b.slot) return;
+    const placed = order.filter(x => x.slot);
+    let idx = null;
+    if (b.day !== null && stride) {
+      const a = nearest(placed.filter(x => x.day !== null), x => Math.abs(x.day - b.day))
+        || nearest(mine.filter(s => s.startDate).map(s => ({ day: dayNum(s.startDate),
+             idx: slotIndex(s.piId, s.sprintNumber) })), x => Math.abs(x.day - b.day));
+      if (a) idx = a.idx + Math.round((b.day - a.day) / stride);
+    }
+    if (idx === null && placed.length) {
+      const a = nearest(placed, x => Math.abs(x.ord - b.ord));
+      idx = a.idx + (b.ord - a.ord);
+    }
+    if (idx === null) {
+      /* Nothing to count from. After the team's last sprint; and for a team with
+         no sprints at all, sprint 1 of the PI the Sprint view is on. */
+      if (mine.length) {
+        const last = mine[mine.length - 1];
+        idx = slotIndex(last.piId, last.sprintNumber) + 1;
+      } else {
+        const here = piKey(state.settings.activePiId);
+        const pi = here && piById(here) ? here : state.pis.length ? state.pis[state.pis.length - 1].id : null;
+        idx = slotIndex(pi, 1);
+      }
+    }
+    take(b, slotAtIndex(idx), 'counted');
+  });
+
+  plan.rows = order.map(b => {
+    const row = { line: b.i + 1, block: b.i, jira: true, raw: {}, problem: '', action: '',
+      record: null, label: '', team, kept: 0, skip: false, pick: false,
+      startDate: b.startDate, endDate: b.endDate, running: b.running, slot: b.slot || null,
+      checks: 0, checksBad: 0 };
+    const parsed = parseJiraSprintReport(b.lines.join('\n'));
+    if (!parsed.found) { row.problem = 'No issues were read for this sprint.'; return row; }
+    row.pick = true;                   // it has figures, so a slot is worth choosing
+    if (!b.slot) {
+      row.problem = b.clash
+        ? 'Another sprint in this paste already has that slot — pick a different one.'
+        : 'Nowhere to put this sprint — pick a slot, or add the next PI in Teams & PIs first.';
+      return row;
+    }
+    const d = deriveFromJira(parsed);
+    const existing = findSprint(team.id, b.slot.piId, b.slot.sprintNumber);
+    /* An overwrite starts from the sprint that is there, exactly as parseImport()
+       does it: the goal, a capacity scale and an exclusion are not in a Sprint
+       Report and must survive one. */
+    const record = existing ? Object.assign({}, existing)
+      : { id: uid(), startDate: '', endDate: '', status: 'auto', excluded: false,
+          excludeReason: 'other', carriedIn: 0 };
+    record.teamId = team.id;
+    record.piId = b.slot.piId;
+    record.sprintNumber = b.slot.sprintNumber;
+    JIRA_FIGURES.forEach(k => { record[k] = formPoints(d[k]); });
+    /* Dates only into EMPTY boxes. A sprint's own dates are a fact somebody
+       typed; Jira's fill a sprint that has none. */
+    if (!record.startDate && !record.endDate) {
+      record.startDate = b.startDate;
+      record.endDate = b.endDate;
+    }
+    /* THE STATUS IS JIRA'S ANSWER, NOT THE CALENDAR'S. A sprint Jira calls running
+       is in progress even when its end date has passed (they overrun), so it is
+       marked by hand rather than left to its dates — otherwise the day after the
+       planned end it would read as finished history with half its work undone.
+       And a sprint Jira has CLOSED is complete even when it was closed on its
+       last day, where the dates alone still say "in progress" until midnight.
+       A running sprint pulled again once it has closed drops the mark. A status
+       somebody set to Planned by hand is theirs and is left alone. */
+    if (b.running) record.status = 'active';
+    else {
+      if (record.status === 'active') record.status = 'auto';
+      if (record.status === 'auto' && sprintStatus(record) !== 'complete') record.status = 'complete';
+    }
+    row.record = record;
+    row.existing = existing;
+    row.idx = b.idx;
+    row.checks = d.checks.length;
+    row.checksBad = d.checks.filter(c => !c.ok).length;
+    /* A sprint whose rows do not add up to Jira's own totals starts UNTICKED: it
+       is shown, and it is the reader's to include. */
+    row.skip = Object.prototype.hasOwnProperty.call(ticks, b.i) ? !ticks[b.i] : row.checksBad > 0;
+    row.wasComplete = !!existing && sprintStatus(existing) === 'complete';
+    row.label = sprintLabel(record);
+    return row;
+  });
+
+  /* Carried in is not in a Sprint Report: it is what the sprint before carried
+     out — from this same paste where that sprint is in it, else from the sprint
+     already saved there. Only into an empty figure, as the form does it. */
+  const byIdx = new Map(plan.rows.filter(r => r.record && !r.skip).map(r => [r.idx, r.record]));
+  plan.rows.forEach(r => {
+    if (!r.record || (r.existing && num(r.existing.carriedIn))) return;
+    const before = slotAtIndex(r.idx - 1);
+    const prev = byIdx.get(r.idx - 1) || (before && findSprint(team.id, before.piId, before.sprintNumber));
+    if (prev) r.record.carriedIn = formPoints(num(prev.carriedOut));
+  });
+  plan.rows.forEach(r => {
+    if (!r.record) return;
+    const e = r.existing;
+    const differs = e && (JIRA_FIGURES.concat('carriedIn').some(k => num(e[k]) !== num(r.record[k]))
+      || ['startDate', 'endDate', 'status'].some(k => (e[k] || '') !== (r.record[k] || '')));
+    r.action = !e ? 'new' : differs ? 'overwrite' : 'same';
+  });
+  return plan;
+}
+
+/* An example in the bookmark's own shape, dated back from today so its last
+   sprint is running whenever it is pasted. Made-up keys; every section total
+   reconciles, one story is re-sized and three arrive mid-sprint. */
+function jiraSampleText() {
+  const today = dayNum(todayISO());
+  const head = (from, running) => ['Sprint', isoDay(today + from), isoDay(today + from + 11),
+    running ? 'running' : 'finished'].join('\t');
+  return [
+    head(-31, false),
+    'Completed Issues\tStory Points (21)',
+    'DEMO-101\t5', 'DEMO-102\t8', 'DEMO-103*\t3', 'DEMO-104\t5',
+    'Issues Not Completed\tStory Points (5)', 'DEMO-105\t5',
+    'Issues Removed From Sprint\tStory Points (3)', 'DEMO-106\t3',
+    head(-17, false),
+    'Completed Issues\tStory Points (24 -> 22)',
+    'DEMO-111\t8', 'DEMO-112\t8 -> 6', 'DEMO-113\t5', 'DEMO-114*\t3',
+    'Issues Not Completed\tStory Points (3)', 'DEMO-115\t3',
+    head(-3, true),
+    'Completed Issues\tStory Points (8)', 'DEMO-121\t5', 'DEMO-122\t3',
+    'Issues Not Completed\tStory Points (18)', 'DEMO-123\t8', 'DEMO-124\t5', 'DEMO-125*\t5'
+  ].join('\n');
+}
+
 /* What the dialog is holding right now, so Import writes exactly what the preview
    drew rather than re-parsing and possibly reading something else. */
 let importPlan = { rows: [], fatal: '' };
+/* What the reader has changed in a Jira preview — a slot picked, a sprint ticked
+   or unticked — keyed by the block's place in the paste. It belongs to the text
+   in the box, so typing in the box clears it. */
+let jiraChoice = { pins: {}, ticks: {} };
+/* 'sheet' or 'jira': which of its two openings the window is wearing. The box
+   reads either shape whichever it is; this only sets the words around it. */
+let importMode = 'sheet';
+
+/* The Jira plan's own table. It differs from the spreadsheet's in the two things
+   the reader can change — the tick and the slot — and in showing all seven
+   figures, because here they are the whole of what is being loaded. Nothing in
+   it is pasted text: dates that passed isRealDate(), figures, and this app's
+   own words. */
+function jiraPreviewHtml(plan) {
+  const team = plan.rows[0].team;
+  const good = plan.rows.filter(r => r.record && !r.skip && r.action !== 'same');
+  const count = (a) => good.filter(r => r.action === a).length;
+  const same = plan.rows.filter(r => r.action === 'same' && !r.skip).length;
+  const off = plan.rows.filter(r => r.record && r.skip).length;
+  const bad = plan.rows.filter(r => !r.record).length;
+  const running = plan.rows.filter(r => r.running).length;
+  const options = jiraSlotOptions(team.id, plan.rows.length);
+  const cell = (r, k) => `<td class="n">${r.record ? fmtNum(r.record[k]) : ''}</td>`;
+  const picker = (r) => {
+    if (!r.pick) return '<span class="muted">—</span>';
+    const mine = r.slot ? slotKeyOf(r.slot.piId, r.slot.sprintNumber) : '';
+    const list = options.slice();
+    if (r.slot && !list.some(o => o.key === mine))
+      list.push({ piId: r.slot.piId, sprintNumber: r.slot.sprintNumber, key: mine, taken: false });
+    return `<select class="ctl" data-jira-slot="${r.block}" aria-label="Which sprint is sprint ${r.line} of the paste?">${
+      r.slot ? '' : '<option value="" selected>Pick a sprint…</option>'}${
+      list.map(o => `<option value="${esc(o.key)}"${o.key === mine ? ' selected' : ''}>${
+        esc(sprintLabel(o))}${o.taken ? ' — has figures' : ''}</option>`).join('')}</select>`;
+  };
+  const what = (r) => {
+    if (!r.record) return `<span class="warntext">${esc(r.problem)}</span>`;
+    const bits = [];
+    if (r.running) bits.push('<span class="badge">◐ Still running</span>');
+    bits.push(r.action === 'same' ? '<span class="muted">Already up to date</span>'
+      : r.action === 'overwrite' ? '<span class="badge">⚑ Replaces what is there</span>'
+      : '<span class="muted">New sprint</span>');
+    bits.push(r.checksBad
+      ? '<span class="warntext">Its rows do not add up to Jira’s own totals — open that sprint’s report before ticking it.</span>'
+      : r.checks ? '<span class="muted">Jira’s totals matched</span>' : '');
+    return bits.filter(Boolean).join(' ');
+  };
+  return `
+    <p class="sub"><strong>${plural(plan.rows.length, 'sprint')}</strong> read for
+      <strong>${esc(team.name)}</strong>${good.length ? ` — ${[
+        count('new') ? count('new') + ' new' : '',
+        count('overwrite') ? `<strong>${count('overwrite')} would replace</strong> a sprint that already has figures` : ''
+      ].filter(Boolean).join(', ')}` : ' — nothing to import as it stands'}${
+      same ? `. ${same} already ${same === 1 ? 'matches' : 'match'} what is saved` : ''}${
+      off ? `. ${off} unticked` : ''}${
+      bad ? `. ${bad} can’t be used yet` : ''}.${
+      running ? ` ${running === 1 ? 'One is' : running + ' are'} <strong>still running</strong>: ${
+        running === 1 ? 'it loads' : 'they load'} as in progress, and ${running === 1 ? 'counts' : 'count'}
+        towards the averages only while “count sprints that are still running” is on.` : ''}
+      A sprint replaced keeps its goal, its dates and anything else a Sprint Report has no figure for.</p>
+    <p class="sub">The <strong>Sprint</strong> column is this app’s best match for each one. Change one
+      and the sprints counted from it follow.</p>
+    <div class="tablewrap" tabindex="0" role="region" aria-label="What this import would do"
+      style="max-height:320px;overflow:auto">
+    <table aria-label="What this import would do">
+      <thead><tr><th scope="col"><span class="sr-only">Include</span></th>
+        <th scope="col">Dates in Jira</th><th scope="col">Sprint</th>
+        <th scope="col">Committed</th><th scope="col">Cmt. done</th><th scope="col">Total done</th>
+        <th scope="col">Added</th><th scope="col">Removed</th><th scope="col">Carried out</th>
+        <th scope="col">What happens</th></tr></thead>
+      <tbody>${plan.rows.map(r => `<tr>
+        <td>${r.record ? `<input type="checkbox" data-jira-tick="${r.block}"${r.skip ? '' : ' checked'}
+          aria-label="Include sprint ${r.line} of the paste">` : ''}</td>
+        <td>${esc(fmtDateRange(r.startDate, r.endDate))}</td>
+        <td>${picker(r)}</td>
+        ${cell(r, 'committed')}${cell(r, 'committedCompleted')}${cell(r, 'totalCompleted')}
+        ${cell(r, 'added')}${cell(r, 'removed')}${cell(r, 'carriedOut')}
+        <td>${what(r)}</td></tr>`).join('')}</tbody>
+    </table></div>`;
+}
+
+/* The rows Import will write: a record, ticked, and not already what is saved. */
+const importRowsToWrite = () => importPlan.rows.filter(r => r.record && !r.skip && r.action !== 'same');
 
 function refreshImportPreview() {
   const team = activeTeam();
+  if (splitJiraSprints(F('importText').value).length) {
+    importPlan = planJiraImport(F('importText').value, team ? team.id : null, jiraChoice);
+    importDialog.classList.add('wide');   // only ever widened here: a window that narrows as you type jumps
+    const n = importRowsToWrite().length;
+    F('importApplyBtn').disabled = !n;
+    F('importApplyBtn').textContent = n ? `Import ${plural(n, 'sprint')}` : 'Import';
+    F('importWarn').textContent = importPlan.fatal;
+    F('importPreview').innerHTML = importPlan.fatal || !importPlan.rows.length ? '' : jiraPreviewHtml(importPlan);
+    return;
+  }
   importPlan = parseImport(F('importText').value, team ? team.id : null);
   const good = importPlan.rows.filter(r => r.record);
   const bad = importPlan.rows.filter(r => !r.record);
@@ -15339,13 +15870,33 @@ F('importSampleBtn').onclick = () => {
   refreshImportPreview();
 };
 
-F('importText').oninput = refreshImportPreview;
+F('importText').oninput = () => { jiraChoice = { pins: {}, ticks: {} }; refreshImportPreview(); };
+/* The slot picker and the tick, delegated: the preview is rebuilt on every change,
+   so the control that was pressed is gone by the time the change has been applied
+   — it is found again by its block and given the keyboard back. */
+F('importPreview').addEventListener('change', (e) => {
+  const el = e.target;
+  const slot = el.getAttribute && el.getAttribute('data-jira-slot');
+  const tick = el.getAttribute && el.getAttribute('data-jira-tick');
+  if (slot === null && tick === null) return;
+  if (slot !== null) {
+    if (el.value) jiraChoice.pins[slot] = el.value; else delete jiraChoice.pins[slot];
+  } else jiraChoice.ticks[tick] = !!el.checked;
+  refreshImportPreview();
+  const again = F('importPreview').querySelector(slot !== null
+    ? `[data-jira-slot="${Number(slot)}"]` : `[data-jira-tick="${Number(tick)}"]`);
+  if (again) again.focus();
+});
 F('importCancelBtn').onclick = () => importDialog.close();
 
 F('importApplyBtn').onclick = () => {
-  const good = importPlan.rows.filter(r => r.record);
+  const good = importRowsToWrite();
   if (!good.length) return;
-  const over = good.filter(r => r.action === 'overwrite');
+  const fromJira = !!importPlan.jira;
+  /* From Jira, only a FINISHED sprint is asked about — the sprint form's own
+     threshold (confirmOverwrite). A running sprint is pulled again and again by
+     design, and asking each time would teach the reader to click through. */
+  const over = good.filter(r => r.action === 'overwrite' && (!fromJira || r.wasComplete));
   /* One confirm for the whole paste, and only where something would be replaced —
      the same threshold the sprint form uses, at the scale a paste works at. */
   if (over.length && !confirm(`${plural(over.length, 'sprint')} already ${
@@ -15364,16 +15915,26 @@ F('importApplyBtn').onclick = () => {
      scale, the exclusion and anything the paste had no column for are already on
      it. Doing that in the parser rather than here is what lets the preview above be
      the truth — it is the same object. */
+  /* What each write replaced, kept for the toast's Undo (2026-12-15). Per record
+     rather than undoable(): that one is built for deletes and does not take back
+     a record that was ADDED. A sprint edited since the import is left as it is. */
+  const taken = good.map(r => {
+    const was = state.sprints.find(s => s.id === r.record.id);
+    return { id: r.record.id, was: was ? JSON.stringify(was) : null };
+  });
   good.forEach(r => {
     const i = state.sprints.findIndex(s => s.id === r.record.id);
     if (i >= 0) state.sprints[i] = r.record; else state.sprints.push(r.record);
   });
+  taken.forEach((u, i) => { u.now = JSON.stringify(good[i].record); });
 
   /* Land on a team the import actually touched, so the page behind the dialog is
      showing what just arrived rather than whatever was open before. */
-  const first = good[0];
+  /* From Jira that is the LATEST sprint loaded — the one being planned from. */
+  const first = fromJira ? good[good.length - 1] : good[0];
   setActiveTeam(first.team.id);
   state.settings.activePiId = piKey(first.record.piId);
+  if (fromJira) state.settings.activeSprintNum = first.record.sprintNumber;
   /* Refused because another window wrote first (2026-09-23): that board is on
      screen now and none of this paste is in it. Adopting closed this window with
      every other one, so it is opened again — the box still holds the paste, the
@@ -15390,10 +15951,34 @@ F('importApplyBtn').onclick = () => {
   importDialog.close();
   render();
   const teams = new Set(good.map(r => r.team.id));
-  toast(`${plural(good.length, 'sprint')} imported across ${plural(teams.size, 'team')}`);
+  toast(`${plural(good.length, 'sprint')} imported across ${plural(teams.size, 'team')}`,
+    { label: 'Undo', onClick: () => {
+      taken.forEach(u => {
+        const i = state.sprints.findIndex(s => s.id === u.id);
+        if (i < 0 || JSON.stringify(state.sprints[i]) !== u.now) return;
+        if (u.was) state.sprints[i] = JSON.parse(u.was); else state.sprints.splice(i, 1);
+      });
+      save();
+      render();
+      toast('Put back');
+    } });
 };
 
-function openImport() {
+function openImport(mode, text) {
+  importMode = mode === 'jira' ? 'jira' : 'sheet';
+  const jira = importMode === 'jira';
+  const team = activeTeam();
+  importDialog.classList.toggle('wide', jira);
+  F('importTitle').textContent = jira ? 'Load Sprints from Jira' : 'Import a Sprint History';
+  F('importIntroSheet').hidden = jira;
+  F('importIntroJira').hidden = !jira;
+  F('importCols').hidden = jira;
+  F('importJiraTeam').textContent = team ? team.name : 'the team you are looking at';
+  F('importTextLabel').textContent = jira ? 'Copied Sprints' : 'Rows';
+  F('importText').placeholder = jira
+    ? 'Paste what the bookmark copied here.'
+    : 'team\tpi\tsprint\tstart\tend\tcommitted\tcommitted completed\ttotal completed\tadded\tremoved\tcarried in\tcarried out\tgoal';
+  jiraChoice = { pins: {}, ticks: {} };
   F('importText').value = '';
   F('importPreview').innerHTML = '';
   F('importWarn').textContent = '';
@@ -15401,7 +15986,13 @@ function openImport() {
   F('importApplyBtn').textContent = 'Import';
   importPlan = { rows: [], fatal: '' };
   openModal(importDialog);
+  if (text) { F('importText').value = text; refreshImportPreview(); }
 }
+F('importJiraSampleBtn').onclick = () => {
+  jiraChoice = { pins: {}, ticks: {} };
+  F('importText').value = jiraSampleText();
+  refreshImportPreview();
+};
 
 F('importSprintsBtn').onclick = () => { dataDialog.close(); openImport(); };
 
