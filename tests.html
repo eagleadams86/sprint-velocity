@@ -106,7 +106,7 @@ function ok(cond, note, detail) {
    registers today, so ADDING a test never fails the build; removing one does,
    which is the moment to ask whether it should have gone. Lower it deliberately
    when a test is deliberately retired. */
-const EXPECTED = 650;
+const EXPECTED = 666;
 
 /* ── THE SUITE LEAVES STORAGE EXACTLY AS IT FOUND IT (2026-09-15 review) ──────
    The page header says "Read-only: nothing is saved", and it was not true: the
@@ -1771,6 +1771,294 @@ t('a Sprint Report from Jira reads back as the same seven figures', () => {
   let threw = false;
   try { B.toReport({ completedIssues: 'not a list' }); } catch (e) { threw = true; }
   ok(threw, 'a report in a shape it does not know is refused, never guessed at');
+});
+
+group('several Jira sprints in one paste (2026-12-15)');
+/* The bookmark's pure half, handed over under its test flag — it fetches nothing. */
+function jiraBookmarkApi() {
+  window.SV_JIRA_BOOKMARK_TEST = true;
+  const s = document.createElement('script');
+  s.textContent = w.jiraBookmarkSrc();
+  document.body.appendChild(s);
+  s.remove();
+  const B = window.SV_JIRA_BOOKMARK;
+  delete window.SV_JIRA_BOOKMARK_TEST;
+  delete window.SV_JIRA_BOOKMARK;
+  return B;
+}
+/* One sprint as the bookmark copies it: `done` points finished, `left` not. Its
+   committed is done + left, and its carried out is left. */
+function jiraBlock(start, end, state, done, left, total) {
+  return ['Sprint\t' + start + '\t' + end + '\t' + state,
+    'Completed Issues\tStory Points (' + (total === undefined ? done : total) + ')', 'AB-1\t' + done,
+    'Issues Not Completed\tStory Points (' + left + ')', 'AB-2\t' + left].join('\n');
+}
+function jiraFixture(sprints) {
+  return { teams: [{ id: 't1', name: 'Team One' }], arts: [],
+    pis: [{ id: 'p1', name: 'PI 1' }, { id: 'p2', name: 'PI 2' }],
+    sprints: sprints || [], plans: [], objectives: [] };
+}
+const jiraSprint = (piId, n, extra) => Object.assign({ id: 's' + (piId || 'x') + n, teamId: 't1', piId,
+  sprintNumber: n, committed: 10, committedCompleted: 9, totalCompleted: 9, added: 0, removed: 0,
+  carriedIn: 0, carriedOut: 1, addedThenRemoved: 0, startDate: '', endDate: '', status: 'auto',
+  excluded: false, excludeReason: 'other' }, extra || {});
+/* With the Sprint view on PI 1, and put back afterwards. */
+function withJira(sprints, fn) {
+  return withState(jiraFixture(sprints), () => {
+    const st = w.svGet(), before = Object.assign({}, st.settings);
+    st.settings.activeTeamId = 't1'; st.settings.activePiId = 'p1'; st.settings.activeSprintNum = 1;
+    try { return fn(st); } finally { st.settings = before; }
+  });
+}
+const THREE = [jiraBlock('2026-01-06', '2026-01-16', 'finished', 20, 4),
+               jiraBlock('2026-01-20', '2026-01-30', 'finished', 22, 6),
+               jiraBlock('2026-02-03', '2026-02-13', 'finished', 25, 0)].join('\n');
+
+t('the bookmark copies a block per sprint: two dates, running or finished, never a name', () => {
+  const B = jiraBookmarkApi();
+  const est = v => ({ statFieldValue: { value: v } });
+  const contents = { completedIssues: [{ key: 'ABC-1', estimateStatistic: est(5), currentEstimateStatistic: est(5) }],
+    completedIssuesInitialEstimateSum: { value: 5 }, completedIssuesEstimateSum: { value: 5 } };
+  const b = B.toBlock({ id: 7, name: 'A SECRET SPRINT NAME', state: 'active',
+    startDate: '2026-03-02T09:00:00.000', endDate: '2026-03-13T17:00:00.000' }, contents);
+  eq(b.text.split('\n')[0], 'Sprint\t2026-03-02\t2026-03-13\trunning', 'the block line is dates and a fixed word');
+  ok(!/SECRET/.test(b.text), 'the sprint’s name is not in the copied text');
+  eq(b.count, 1);
+  eq(B.toBlock({ state: 'closed' }, contents).text.split('\n')[0], 'Sprint\t\t\tfinished',
+     'a sprint Jira gives no dates for still gets its line');
+  eq(B.day('not a date'), '', 'and a date it cannot read is no date, never a guess');
+  eq(w.splitJiraSprints(b.text).length, 1, 'the app reads that line as the start of a sprint');
+  const d = w.deriveFromJira(w.parseJiraSprintReport(b.text));
+  eq(d.committed, 5, 'and one block still reads in a sprint’s own paste box, as it always did');
+});
+t('the bookmark offers the newest twelve, and ticks the last five FINISHED ones', () => {
+  const B = jiraBookmarkApi();
+  const list = [];
+  /* Fourteen sprints a year apart, oldest first; the newest is the running one. */
+  for (let i = 1; i <= 14; i++)
+    list.push({ id: i, state: i === 14 ? 'active' : 'closed', startDate: '20' + (9 + i) + '-01-01T00:00:00.000Z' });
+  list.push({ id: 'not-a-number', state: 'closed', startDate: '2099-01-01T00:00:00.000Z' });
+  const recent = B.recentOf(list, 12);
+  eq(recent.length, 12);
+  eq(recent[0].id, 14, 'newest first — and an id that is not a number is left out');
+  eq(B.tickedByDefault(recent), [false, true, true, true, true, true, false, false, false, false, false, false],
+     'the running sprint is offered unticked; the five finished ones after it are ticked');
+});
+t('a block line is four checked cells — nothing else starts a sprint', () => {
+  eq(w.jiraSprintHead('Sprint\t2026-01-06\t2026-01-16\tfinished'),
+     { startDate: '2026-01-06', endDate: '2026-01-16', running: false });
+  eq(w.jiraSprintHead('Sprint\t2026-02-30\t2026-03-06\tfinished'), null, 'a date that is not on the calendar');
+  eq(w.jiraSprintHead('Sprint\t2026-01-06\t2026-01-16\tpaused'), null, 'a state that is not one of the two words');
+  eq(w.jiraSprintHead('Sprint planning notes for the team'), null, 'a sentence');
+  eq(w.jiraSprintHead('Sprint\t2026-01-06\t2026-01-16\tfinished\textra'), null, 'a fifth cell');
+  eq(w.jiraSprintHead('Sprint\t2026-01-16\t2026-01-06\tfinished'), { startDate: '', endDate: '', running: false },
+     'dates the sprint form would refuse are no dates');
+  eq(w.splitJiraSprints(TABBED).length, 0, 'a report copied off Jira’s own page is not this shape');
+  eq(w.splitJiraSprints(THREE).length, 3);
+});
+t('a team with no sprints: they land in a row from sprint 1, dated, chained and new', () => {
+  withJira([], () => {
+    const plan = w.planJiraImport(THREE, 't1');
+    eq(plan.rows.map(r => r.label), ['PI 1 · S1', 'PI 1 · S2', 'PI 1 · S3']);
+    eq(plan.rows.map(r => r.action), ['new', 'new', 'new']);
+    const r = plan.rows.map(x => x.record);
+    eq([r[0].committed, r[0].committedCompleted, r[0].totalCompleted, r[0].carriedOut], [24, 20, 20, 4]);
+    eq([r[0].startDate, r[0].endDate], ['2026-01-06', '2026-01-16'], 'a new sprint takes Jira’s dates');
+    eq(r.map(x => x.carriedIn), [0, 4, 6], 'carried in is what the sprint before it in the paste carried out');
+    eq(r.map(x => x.status), ['auto', 'auto', 'auto'], 'finished and in the past: the dates say so themselves');
+    eq(w.svGet().sprints.length, 0, 'and planning it wrote nothing');
+  });
+});
+t('nothing is written that the sprint form could not write', () => {
+  withJira([], () => {
+    const known = ['id', 'teamId', 'piId', 'sprintNumber', 'startDate', 'endDate', 'status', 'excluded',
+      'excludeReason', 'committed', 'committedCompleted', 'totalCompleted', 'added', 'removed',
+      'carriedIn', 'carriedOut', 'addedThenRemoved'];
+    w.planJiraImport(THREE + '\n' + jiraBlock('2026-02-17', '2026-02-27', 'running', 3, 20), 't1').rows.forEach(r => {
+      eq(Object.keys(r.record).filter(k => known.indexOf(k) < 0), [], 'no key the boundary would have to strip');
+      ok(['auto', 'active', 'complete'].indexOf(r.record.status) >= 0, 'and a status from the enum');
+    });
+  });
+});
+t('a sprint the team already has is found by its dates, and keeps what Jira has no figure for', () => {
+  /* Typed by hand as Monday to Friday; Jira started it on the Tuesday. */
+  const had = jiraSprint('p1', 2, { startDate: '2026-01-19', endDate: '2026-01-30', goalMet: true,
+    excluded: true, excludeReason: 'incident', capacityScale: 80, carriedIn: 7 });
+  withJira([had], () => {
+    const plan = w.planJiraImport(THREE, 't1');
+    eq(plan.rows.map(r => r.label), ['PI 1 · S1', 'PI 1 · S2', 'PI 1 · S3'],
+       'the middle one matched by date, and the other two are counted from it');
+    const r = plan.rows[1];
+    eq(r.action, 'overwrite');
+    eq(r.record.id, had.id, 'the same sprint, not a second one in the slot');
+    eq(r.record.committed, 28);
+    eq([r.record.startDate, r.record.endDate], ['2026-01-19', '2026-01-30'], 'its own dates are a fact and stay');
+    eq([r.record.goalMet, r.record.excluded, r.record.excludeReason, r.record.capacityScale],
+       [true, true, 'incident', 80], 'and so does everything a Sprint Report cannot know');
+    eq(r.record.carriedIn, 7, 'a carried-in figure already there is not replaced by a guess');
+    eq(r.wasComplete, true);
+  });
+});
+t('a sprint that already matches is left alone, and is not counted as a write', () => {
+  const same = jiraSprint('p1', 1, { startDate: '2026-01-06', endDate: '2026-01-16', committed: 24,
+    committedCompleted: 20, totalCompleted: 20, carriedOut: 4 });
+  withJira([same], () => {
+    const plan = w.planJiraImport(THREE, 't1');
+    eq(plan.rows.map(r => r.action), ['same', 'new', 'new']);
+  });
+});
+t('placed by the team’s cadence, across a PI boundary', () => {
+  withJira([jiraSprint('p1', 4, { startDate: '2026-02-16', endDate: '2026-02-27' }),
+            jiraSprint('p1', 5, { startDate: '2026-03-02', endDate: '2026-03-13' })], () => {
+    const plan = w.planJiraImport(jiraBlock('2026-03-17', '2026-03-27', 'finished', 5, 0) + '\n'
+      + jiraBlock('2026-03-31', '2026-04-10', 'finished', 8, 1), 't1');
+    eq(plan.rows.map(r => r.label), ['PI 1 · S6', 'PI 2 · S1']);
+    eq(plan.rows[0].record.carriedIn, 1, 'carried in from the saved sprint before it');
+  });
+});
+t('with nothing dated, they follow the team’s last sprint — and one correction moves the rest', () => {
+  withJira([jiraSprint('p1', 1), jiraSprint('p1', 2), jiraSprint('p1', 3)], () => {
+    eq(w.planJiraImport(THREE, 't1').rows.map(r => r.label), ['PI 1 · S4', 'PI 1 · S5', 'PI 1 · S6']);
+    const moved = w.planJiraImport(THREE, 't1', { pins: { 0: 'p1|1' }, ticks: {} });
+    eq(moved.rows.map(r => r.label), ['PI 1 · S1', 'PI 1 · S2', 'PI 1 · S3'],
+       'picking sprint 1 for the first carries the two counted from it');
+    eq(moved.rows.map(r => r.action), ['overwrite', 'overwrite', 'overwrite']);
+    eq(moved.rows[0].record.startDate, '2026-01-06', 'a dateless sprint takes Jira’s dates');
+  });
+});
+t('a sprint with nowhere to go, and two on one slot, say so and write nothing', () => {
+  withJira([jiraSprint('p2', 6)], () => {
+    const off = w.planJiraImport(jiraBlock('2026-01-06', '2026-01-16', 'finished', 5, 0), 't1').rows[0];
+    eq(off.record, null, 'past the last PI is not quietly filed on the No PI track');
+    ok(/^Nowhere to put this sprint/.test(off.problem), off.problem);
+    eq(off.pick, true, 'and its picker is still offered');
+    const clash = w.planJiraImport(THREE, 't1', { pins: { 0: 'p1|2', 1: 'p1|2' }, ticks: {} }).rows;
+    eq(clash[0].label, 'PI 1 · S2');
+    eq(clash[1].record, null);
+    ok(/already has that slot/.test(clash[1].problem), clash[1].problem);
+    const junk = w.planJiraImport(THREE, 't1', { pins: { 0: '"><img>|9' }, ticks: {} }).rows[0];
+    eq(junk.record, null, 'a picker value that names no slot places nothing');
+  });
+});
+t('a running sprint loads as in progress whatever its dates say, and settles when it closes', () => {
+  const local = (() => { const d = new Date();
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); })();
+  withJira([], (st) => {
+    /* Its planned end is long past: Jira still calls it running, so it overran. */
+    const run = w.planJiraImport(jiraBlock('2026-01-06', '2026-01-16', 'running', 8, 18), 't1').rows[0];
+    eq(run.running, true);
+    eq(run.record.status, 'active', 'marked by hand, because the dates alone would call it finished');
+    eq(w.sprintStatus(run.record), 'active');
+    st.sprints.push(run.record);
+    const again = w.planJiraImport(jiraBlock('2026-01-06', '2026-01-16', 'running', 12, 14), 't1').rows[0];
+    eq([again.action, again.wasComplete], ['overwrite', false], 'pulled again while running: replaced, and not a finished sprint');
+    const closed = w.planJiraImport(jiraBlock('2026-01-06', '2026-01-16', 'finished', 26, 0), 't1').rows[0];
+    eq(closed.record.id, run.record.id);
+    eq(closed.record.status, 'auto', 'pulled again once closed, the mark is dropped');
+    eq(w.sprintStatus(closed.record), 'complete');
+  });
+  withJira([], () => {
+    const today = w.planJiraImport(jiraBlock('2026-01-06', local, 'finished', 26, 0), 't1').rows[0];
+    eq(today.record.status, 'complete', 'closed on its last day: Jira says finished, so it is not left reading in progress');
+  });
+});
+t('a sprint whose rows do not add up starts unticked, and is the reader’s to include', () => {
+  withJira([], () => {
+    const text = jiraBlock('2026-01-06', '2026-01-16', 'finished', 20, 4, 99) + '\n'
+      + jiraBlock('2026-01-20', '2026-01-30', 'finished', 22, 6);
+    const plan = w.planJiraImport(text, 't1');
+    eq(plan.rows.map(r => [r.checksBad, r.skip]), [[1, true], [0, false]]);
+    eq(plan.rows[1].record.carriedIn, 0, 'and an unticked sprint is not what the next one carries in from');
+    const ticked = w.planJiraImport(text, 't1', { pins: {}, ticks: { 0: true } });
+    eq(ticked.rows[0].skip, false);
+    eq(ticked.rows[1].record.carriedIn, 4);
+    const none = w.planJiraImport('Sprint\t2026-01-06\t2026-01-16\tfinished', 't1').rows[0];
+    eq([none.record, none.pick], [null, false]);
+    eq(none.problem, 'No issues were read for this sprint.');
+  });
+});
+t('a sprint’s own paste box turns several sprints away rather than adding them together', () => {
+  const d = w.document;
+  try {
+    d.getElementById('jiraText').value = THREE;
+    w.svReadJiraNow();
+    ok(/holds 3 sprints/.test(d.getElementById('jiraPreview').textContent), d.getElementById('jiraPreview').textContent);
+    ok(!d.getElementById('jiraApplyBtn'), 'no Use These Numbers for three sprints summed into one');
+    ok(d.getElementById('jiraToLoadBtn'), 'and the way to the window that takes them is offered');
+    ok(/holds 3 sprints/.test(d.getElementById('jiraReadStatus').textContent), 'said to a screen reader too');
+    d.getElementById('jiraText').value = jiraBlock('2026-01-06', '2026-01-16', 'finished', 20, 4);
+    w.svReadJiraNow();
+    ok(d.getElementById('jiraApplyBtn'), 'one block is one sprint, and reads as it always has');
+  } finally {
+    d.getElementById('jiraText').value = '';
+    w.svReadJiraNow();
+  }
+});
+t('the example is the demo: three sprints, every total matching, the last one running', () => {
+  withJira([], () => {
+    const plan = w.planJiraImport(w.jiraSampleText(), 't1');
+    eq(plan.rows.length, 3);
+    eq(plan.rows.map(r => [r.checks > 0, r.checksBad, r.skip]), [[true, 0, false], [true, 0, false], [true, 0, false]]);
+    eq(plan.rows.map(r => r.running), [false, false, true]);
+    eq(plan.rows.map(r => w.sprintStatus(r.record)), ['complete', 'complete', 'active']);
+    eq(plan.rows[1].record.committed, 24, 'the re-sized story is committed at its starting size');
+  });
+});
+t('Load Sprints from Jira: opened from the Sprint tab, imported, landed on, and taken back', () => {
+  withJira([], (st) => {
+    const d = w.document, save = w.save, confirm = w.confirm;
+    let saves = 0;
+    w.save = () => { saves++; return true; };
+    w.confirm = () => true;
+    try {
+      w.renderSprintView();
+      d.getElementById('loadJiraBtn').click();
+      ok(d.getElementById('importDialog').open, 'the button opens the import window');
+      eq(d.getElementById('importTitle').textContent, 'Load Sprints from Jira');
+      ok(d.getElementById('importIntroSheet').hidden && !d.getElementById('importIntroJira').hidden,
+         'wearing its Jira words, not the spreadsheet’s');
+      eq(d.getElementById('importJiraTeam').textContent, 'Team One', 'and naming the team they land on');
+      eq(d.getElementById('jiraBookmarkLink2').getAttribute('href'),
+         d.getElementById('jiraBookmarkLink').getAttribute('href'), 'its bookmark is the same bookmark');
+      d.getElementById('importJiraSampleBtn').click();
+      eq(d.querySelectorAll('#importPreview tbody tr').length, 3);
+      eq(d.querySelectorAll('#importPreview [data-jira-slot]').length, 3, 'a slot picker on every sprint');
+      ok(/Still running/.test(d.getElementById('importPreview').textContent), 'the running one is marked before Import');
+      eq(d.getElementById('importApplyBtn').textContent, 'Import 3 sprints');
+      const pick = d.querySelector('#importPreview [data-jira-slot="0"]');
+      pick.value = 'p1|2';
+      pick.dispatchEvent(new w.Event('change', { bubbles: true }));
+      eq([...d.querySelectorAll('#importPreview [data-jira-slot]')].map(x => x.value), ['p1|2', 'p1|3', 'p1|4'],
+         'changing one in the window moves the two counted from it');
+      const tick = d.querySelector('#importPreview [data-jira-tick="0"]');
+      tick.checked = false;
+      tick.dispatchEvent(new w.Event('change', { bubbles: true }));
+      eq(d.getElementById('importApplyBtn').textContent, 'Import 2 sprints', 'an unticked sprint is not imported');
+      d.getElementById('importApplyBtn').click();
+      ok(!d.getElementById('importDialog').open);
+      eq(st.sprints.map(s => s.sprintNumber), [3, 4]);
+      eq(st.sprints.map(s => s.status), ['auto', 'active']);
+      eq([st.settings.activePiId, st.settings.activeSprintNum], ['p1', 4], 'the Sprint tab lands on the latest one loaded');
+      ok(saves > 0, 'and it was saved');
+      eq(d.getElementById('toastText').textContent, '2 sprints imported across 1 team');
+      d.getElementById('toastAction').click();
+      eq(st.sprints.length, 0, 'Undo takes the whole load back');
+    } finally {
+      if (d.getElementById('importDialog').open) d.getElementById('importDialog').close();
+      w.save = save; w.confirm = confirm;
+    }
+  });
+});
+t('opened the old way, the import window still wears its spreadsheet words', () => {
+  const d = w.document;
+  try {
+    w.openImport();
+    eq(d.getElementById('importTitle').textContent, 'Import a Sprint History');
+    ok(!d.getElementById('importIntroSheet').hidden && d.getElementById('importIntroJira').hidden);
+    ok(!d.getElementById('importCols').hidden);
+    eq(d.getElementById('importTextLabel').textContent, 'Rows');
+    ok(d.getElementById('importText').placeholder.indexOf('team\tpi\tsprint') === 0, 'real tabs in the placeholder');
+  } finally { d.getElementById('importDialog').close(); }
 });
 
 group('parseJiraSprintReport + deriveFromJira — the paste pipeline');

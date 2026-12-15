@@ -1530,7 +1530,7 @@ but Charles had ever actually signed in.)
   textContent the shared-view path rewrites). Other SMs use this app with their own data, so
   it exists for them: what is stored, that it stays in their browser, that share links
   upload nothing, and — for anyone who used sync before 2026-08-20 — the deletion contact.
-  Effective date is **2026-09-15**: moved to 2026-08-20 when sync was removed, and again on
+  Effective date is **2026-12-15** (the bookmark's several-sprint copy; 2026-11-11 before it): moved to 2026-08-20 when sync was removed, and again on
   2026-09-15 when its list of saved preferences was found to miss the pin, the table sorts
   and the ART picker (text also changed on 2026-08-22 without a new date — don't repeat
   that). If share links or what the
@@ -1687,6 +1687,56 @@ Tag `pre-jira-bookmark` marks the commit before it.
   `deriveFromJira`, and the real `href` ran against a local mock Jira (two pages of sprints).
   **The first real-Jira run is Charles's.** Whether M&T's managed Chrome allows bookmarklets
   is still unconfirmed.
+## Several Jira Sprints in One Paste (2026-12-15) — no schema change, DECIDED WITH CHARLES
+
+Charles: *"pull and load the last 5 sprints of data. Right now it has to be done one at a
+time"*, then *"I do want the ability to select an active sprint so I can use the tool to plan
+the day before the sprint transitions"*. Additive like the bookmark it extends: no stored
+field, no SCHEMA bump, no `keepKnown()` change, no CSP change. Tag `pre-jira-multi-sprint` is
+the commit before it.
+
+- **The bookmark shows a tick list**, the twelve newest sprints with the last five FINISHED
+  ones ticked (`recentOf`, `tickedByDefault`) and the running one offered unticked. It reads
+  each ticked sprint's report in turn and copies one BLOCK per sprint, oldest first.
+- **A block is `Sprint <start> <end> finished|running`, tab-separated, then the report text
+  `parseJiraSprintReport()` already reads.** `jiraSprintHead()` checks all four cells: the
+  word, two real dates or nothing, one of two fixed words. **A sprint's name is never copied**
+  and the shape has nowhere for one. Dates are the local calendar day of Jira's timestamps.
+- **`planJiraImport()` turns blocks into the import window's own plan rows**, so the preview
+  and Import are `parseImport()`'s machinery. `refreshImportPreview()` picks the planner by
+  shape (`splitJiraSprints(text).length`), whichever way the window was opened.
+  `openImport('jira')` only changes the words around the box and the width (`.wide`, 1100px).
+- **The slot is worked out, never asked for up front**, in this order: a slot the reader picked
+  (`jiraChoice.pins`); an existing sprint whose dates hold the block's MIDDLE day (a typed
+  Monday and Jira's Tuesday are one sprint); counted from the nearest placed block, else the
+  nearest dated sprint, at the team's cadence (else the smallest gap in the paste); else after
+  the team's last sprint. **A pick is an anchor**, so one correction moves the blocks counted
+  from it. `slotAtIndex()` is `slotIndex()` backwards and returns null off either end of the
+  PIs. **Do not make that fall through to the No PI track** — it is the team's pre-PI history
+  (the `nextUnassignedSlot` rule); the row says it has nowhere to go instead.
+- **The status is Jira's answer, not the calendar's.** A running block is saved `active` by
+  hand, because a sprint that overruns its end date would otherwise read complete. A finished
+  block resets `active` to `auto`, and is set `complete` by hand only when its dates alone
+  would still say otherwise (closed on its last day). A by-hand `planned` is left alone.
+- **An overwrite starts from the existing record**, as `parseImport()` does it, so goal, dates,
+  capacity scale and exclusion survive. Dates go only into a sprint with NEITHER date.
+  Carried in is chained from the block before, else the saved sprint before, only where empty.
+- **Three things keep a wrong load from being silent:** a block whose rows miss Jira's totals
+  starts unticked; a row identical to what is saved is `same` and not written; and the confirm
+  names finished sprints only, so re-pulling a running sprint never asks.
+- **The import toast has an Undo now, for the spreadsheet path too.** It is per record, not
+  `undoable()`, which is built for deletes and does not take back an ADDED record.
+- **A sprint's own Paste from Jira box turns away more than one block** (`readJiraPaste`), with
+  a button that opens the window carrying the paste. Summed, five sprints would be one
+  plausible wrong sprint with every checksum matching. One block still reads there.
+- **Two copies of the bookmark link** (`jiraBookmarkLink`, `jiraBookmarkLink2`), wired by
+  `wireJiraBookmarkLink()`. The source is still pure ASCII; **writing it with a tool turned the
+  backslash-u escapes into characters again**, so re-escape and re-run the suite after any edit.
+- `.sprint-bar` now ends in `.sprint-acts` (two buttons). Under 600px they stack and the Load
+  label drops "Sprints", which is what keeps the pickers their width on a phone.
+- Verified: 16 tests, and the real `href` run headless against a mock Jira (14 sprints over two
+  pages, GET only, six sprints copied and imported). **The first real-Jira run is Charles's.**
+
 ## `[hidden]` Now Wins Globally, Because Remembering Is Not a Rule (2026-09-11)
 
 `.row { display: flex }` sits at the same specificity as the UA's `[hidden]` rule and is
